@@ -13,8 +13,8 @@ from buybackprogram.utils import messages_plus
 logger = get_extension_logger(__name__)
 
 
-@login_required
-@permission_required("buybackprogram.basic_access")
+# @login_required
+# @permission_required("buybackprogram.basic_access")
 def program_special_taxes(request, program_pk):
     program = Program.objects.get(pk=program_pk)
     program_items = ProgramItem.objects.filter(program=program)

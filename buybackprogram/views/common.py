@@ -1,5 +1,5 @@
 from django.contrib.auth.decorators import login_required, permission_required
-from django.db.models import F, Q, Value
+from django.db.models import Count, F, Q, Value
 from django.db.models.functions import Concat
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
@@ -15,49 +15,57 @@ from buybackprogram.utils import messages_plus
 logger = get_extension_logger(__name__)
 
 
-@login_required
-@permission_required("buybackprogram.basic_access")
+# @login_required
+# @permission_required("buybackprogram.basic_access")
 def index(request):
+
     user_groups = request.user.groups.all()
 
     logger.debug("User %s has groups: %s" % (request.user, user_groups))
+    # if the user is authenticated we grab any programs that they can access
+    # if not authenticated we only grab fully open programs
+    if request.user.is_authenticated:
+        user_state = [request.user.profile.state]
 
-    user_state = [request.user.profile.state]
+        logger.debug("User %s state is : %s" % (request.user, user_state))
 
-    logger.debug("User %s state is : %s" % (request.user, user_state))
+        try:
+            user_settings = UserSettings.objects.get(user=request.user)
+        except UserSettings.DoesNotExist:
+            # create the default settings in the DB for the current user
+            user_settings = UserSettings()
+            user_settings.user = request.user
+            user_settings.save()
 
-    try:
-        user_settings = UserSettings.objects.get(user=request.user)
-    except UserSettings.DoesNotExist:
-        # create the default settings in the DB for the current user
-        user_settings = UserSettings()
-        user_settings.user = request.user
-        user_settings.save()
+            # get the user settings again
+            user_settings = UserSettings.objects.get(user=request.user)
 
-        # get the user settings again
-        user_settings = UserSettings.objects.get(user=request.user)
-
-    program = (
-        Program.objects.filter(
-            Q(restricted_to_group__in=request.user.groups.all())
-            | Q(restricted_to_group__isnull=True)
-            | Q(owner__user=request.user)
+        program = (
+            Program.objects.filter(
+                Q(restricted_to_group__in=request.user.groups.all())
+                | Q(restricted_to_group__isnull=True)
+                | Q(owner__user=request.user)
+            )
+            .filter(
+                Q(restricted_to_state=request.user.profile.state)
+                | Q(restricted_to_state__isnull=True)
+                | Q(owner__user=request.user)
+            )
+            .distinct()
         )
-        .filter(
-            Q(restricted_to_state=request.user.profile.state)
-            | Q(restricted_to_state__isnull=True)
-            | Q(owner__user=request.user)
-        )
-        .distinct()
-    )
+    else:
+        program = Program.objects.annotate(
+            group_count=Count("restricted_to_group"),
+            state_count=Count("restricted_to_state"),
+        ).filter(group_count=0, state_count=0)
 
     context = {"programs": program}
 
     return render(request, "buybackprogram/index.html", context)
 
 
-@login_required
-@permission_required("buybackprogram.basic_access")
+# @login_required
+# @permission_required("buybackprogram.basic_access")
 def faq(request):
     faq = Faq.objects.all()
 

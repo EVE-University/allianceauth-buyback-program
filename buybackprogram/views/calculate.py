@@ -21,8 +21,8 @@ from buybackprogram.utils import messages_plus
 logger = get_extension_logger(__name__)
 
 
-@login_required
-@permission_required("buybackprogram.basic_access")
+# @login_required
+# @permission_required("buybackprogram.basic_access")
 def program_calculate(request, program_pk):
     program = Program.objects.filter(pk=program_pk).first()
 
@@ -211,10 +211,12 @@ def program_calculate(request, program_pk):
         "Calculated contract net total is %s"
         % contract_price_data["contract_net_total"]
     )
-
+    user = None
+    if request.user.is_authenticated:
+        user = request.user
     # Get item values after other expenses and the total value for the contract
     tracking = get_tracking_number(
-        request.user,
+        user,
         program,
         form_donation,
         buyback_data,

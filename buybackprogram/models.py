@@ -456,63 +456,68 @@ class Owner(models.Model):
                     % (obj.contract_id, obj.status)
                 )
 
-                # Get notification settings for the contract issuer
-                user_settings = UserSettings.objects.get(user=tracking.issuer_user)
+                if tracking.issuer_user is not None:
+                    # Get notification settings for the contract issuer
+                    user_settings = UserSettings.objects.get(user=tracking.issuer_user)
 
-                # If user has not disabled notifications
-                if user_settings.disable_notifications is False:
-                    if not contract["is_corporation"]:
-                        assigned_to = self.character.character.character_name
+                    # If user has not disabled notifications
+                    if user_settings.disable_notifications is False:
+                        if not contract["is_corporation"]:
+                            assigned_to = self.character.character.character_name
+                        else:
+                            assigned_to = self.character.character.corporation_name
+
+                        # Check if the contract was accepted or rejected
+                        if contract["status"] == "finished":
+                            status = "accepted"
+                            color = 0x5CB85C
+                            level = "success"
+                        elif contract["status"] == "rejected":
+                            status = "rejected"
+                            color = 0xD9534F
+                            level = "danger"
+                        else:
+                            status = contract["status"]
+
+                        notifications = ContractNotification.objects.filter(
+                            contract__contract_id=contract["contract_id"]
+                        )
+
+                        notes = str()
+                        items = []
+
+                        if notifications:
+                            for note in notifications:
+                                notes += str(note.message)
+                                notes += "\n\n"
+
+                        user_message = {
+                            "contract": obj,
+                            "tracking": tracking,
+                            "title": "Your buyback contract has been {0}".format(
+                                status
+                            ),
+                            "color": color,
+                            "notes": notes,
+                            "value": intcomma(int(contract["price"])),
+                            "assigned_to": assigned_to,
+                            "assigned_from": EveEntity.objects.resolve_name(
+                                contract["issuer_id"]
+                            ),
+                        }
+
+                        send_user_notification(
+                            user=tracking.issuer_user,
+                            level=level,
+                            message=user_message,
+                        )
                     else:
-                        assigned_to = self.character.character.corporation_name
-
-                    # Check if the contract was accepted or rejected
-                    if contract["status"] == "finished":
-                        status = "accepted"
-                        color = 0x5CB85C
-                        level = "success"
-                    elif contract["status"] == "rejected":
-                        status = "rejected"
-                        color = 0xD9534F
-                        level = "danger"
-                    else:
-                        status = contract["status"]
-
-                    notifications = ContractNotification.objects.filter(
-                        contract__contract_id=contract["contract_id"]
-                    )
-
-                    notes = str()
-                    items = []
-
-                    if notifications:
-                        for note in notifications:
-                            notes += str(note.message)
-                            notes += "\n\n"
-
-                    user_message = {
-                        "contract": obj,
-                        "tracking": tracking,
-                        "title": "Your buyback contract has been {0}".format(status),
-                        "color": color,
-                        "notes": notes,
-                        "value": intcomma(int(contract["price"])),
-                        "assigned_to": assigned_to,
-                        "assigned_from": EveEntity.objects.resolve_name(
-                            contract["issuer_id"]
-                        ),
-                    }
-
-                    send_user_notification(
-                        user=tracking.issuer_user,
-                        level=level,
-                        message=user_message,
-                    )
+                        logger.debug(
+                            "Contract assigner has notifications set to %s, passing"
+                            % user_settings.disable_notifications
+                        )
                 else:
-                    logger.debug(
-                        "Contract assigner has notifications set to %s, passing"
-                        % user_settings.disable_notifications
-                    )
+                    logger.debug("No traacking issuer, passing")
             else:
                 logger.debug(
                     "No changes to the status of contract %s, update completed"
@@ -1383,6 +1388,8 @@ class Tracking(models.Model):
         User,
         on_delete=models.deletion.CASCADE,
         related_name="+",
+        null=True,  # Allow NULL in database
+        blank=True,  # Allow empty in forms/admin
     )
     value = models.DecimalField(max_digits=20, decimal_places=2, null=False)
     taxes = models.DecimalField(max_digits=20, decimal_places=2, null=False)
