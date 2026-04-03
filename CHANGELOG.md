@@ -32,6 +32,11 @@ Section Order:
 ### Removed
 ### Security
 -->
+## [2.3.4] - 2026-04-03
+
+### Fixed
+- Minor security issue with special item taxes.
+
 ## [2.3.3] - 2025-10-17
 
 ### Fixed

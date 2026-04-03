@@ -38,6 +38,7 @@ ORE_EVE_GROUPS = [
     4755,  # Kylixium
     4756,  # Nocxite
     4757,  # Ueganite
+    4915,  # Prismaticite
 ]
 
 OPE_EVE_GROUPS = [493]
