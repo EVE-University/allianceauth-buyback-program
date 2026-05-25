@@ -1,16 +1,11 @@
-import os
-
-from esi.clients import EsiClientProvider
+from esi.openapi_clients import ESIClientProvider
 
 from . import __version__
 
-
-def get_swagger_spec_path() -> str:
-    """returns the path to the current swagger spec file"""
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "swagger.json")
-
-
-esi = EsiClientProvider(
-    spec_file=get_swagger_spec_path(),
-    app_info_text=f"aa-buyback-program v{__version__}",
+# ESIClientProvider in v9 uses ua_appname and ua_version instead of app_info_text
+# We also no longer need to pass a local spec_file, as aiopenapi3 handles it.
+esi = ESIClientProvider(
+    compatibility_date="2025-07-23",
+    ua_appname="aa-buyback-program",
+    ua_version=__version__,
 )

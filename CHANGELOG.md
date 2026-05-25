@@ -32,6 +32,16 @@ Section Order:
 ### Removed
 ### Security
 -->
+## [Unreleased] - yyyy-mm-dd
+
+### Added
+- Adds AA5 compatibility
+
+### Changed
+- Minimum eveuniverse version set to 2.0.0
+- Changed django-bootstrap-form to django-bootstrap5
+### Fixed
+
 ## [2.3.4] - 2026-04-03
 
 ### Fixed
