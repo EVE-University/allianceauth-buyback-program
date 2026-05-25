@@ -41,6 +41,7 @@ Section Order:
 - Minimum eveuniverse version set to 2.0.0
 - Changed django-bootstrap-form to django-bootstrap5
 ### Fixed
+- Added Rampancy Data Dump to red loot NPC price list, closes #111
 
 ## [2.3.4] - 2026-04-03
 
