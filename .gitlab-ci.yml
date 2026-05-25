@@ -30,18 +30,6 @@ pre-commit:
     - python -V
     - pip install tox
 
-test-py38-dj40:
-  extends: .tox_setup
-  image: python:3.8-bookworm
-  script:
-    - tox -e py38-django40
-
-test-py39-dj40:
-  extends: .tox_setup
-  image: python:3.9-bookworm
-  script:
-    - tox -e py39-django40
-
 test-py310-dj40:
   extends: .tox_setup
   image: python:3.10-bookworm
