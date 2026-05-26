@@ -618,55 +618,79 @@ class Owner(models.Model):
                     )
                 )
 
-                if not contract["is_corporation"]:
-                    logger.debug(
-                        "Looking up items for %s via character endpoint"
-                        % contract["contract_id"]
-                    )
-                    # Get all items in the contract
-                    contract_items = esi.client.Contracts.GetCharactersCharacterIdContractsContractIdItems(
-                        character_id=character_id,
-                        contract_id=contract["contract_id"],
-                        token=token,
-                    ).results()
+                try:
+                    if not contract["is_corporation"]:
+                        logger.debug(
+                            "Looking up items for %s via character endpoint"
+                            % contract["contract_id"]
+                        )
+                        raw_items = esi.client.Contracts.GetCharactersCharacterIdContractsContractIdItems(
+                            character_id=character_id,
+                            contract_id=contract["contract_id"],
+                            token=token,
+                        ).results()
+                    else:
+                        logger.debug(
+                            "Looking up items for %s via corporation endpoint"
+                            % contract["contract_id"]
+                        )
+                        raw_items = esi.client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
+                            corporation_id=corporation_id,
+                            contract_id=contract["contract_id"],
+                            token=token,
+                        ).results()
 
-                else:
-                    logger.debug(
-                        "Looking up items for %s via corporation endpoint"
-                        % contract["contract_id"]
-                    )
-                    contract_items = esi.client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
-                        corporation_id=corporation_id,
-                        contract_id=contract["contract_id"],
-                        token=token,
-                    ).results()
+                    # Convert the Pydantic objects to a list of standard dictionaries safely
+                    contract_items = []
+                    for item in raw_items:
+                        try:
+                            contract_items.append(dict(item))
+                        except (TypeError, AttributeError):
+                            contract_items.append(item.model_dump())
+
+                except Exception as e:
+                    if "304" in str(e) or "HTTPNotModified" in str(e):
+                        logger.debug(
+                            f"ESI returned 304 for items in untracked contract {contract['contract_id']}. Skipping."
+                        )
+                        contract_items = []
+                    else:
+                        logger.error(
+                            f"Fatal error fetching items for untracked contract {contract['contract_id']}: {e}"
+                        )
+                        contract_items = []
 
                 logger.debug(
-                    "%s items found in contract %s"
+                    "%s items found in untracked contract %s"
                     % (len(contract_items), contract["contract_id"])
                 )
 
+                # Get the contract object once
+                cont = Contract.objects.get(contract_id=contract["contract_id"])
+
+                # Prevent endless loop / duplicate entries: delete existing items before saving new ones
+                ContractItem.objects.filter(contract=cont).delete()
+
                 objs = []
 
-                # Prepare objects for bulk create
-                for item in contract_items:
-                    cont = Contract.objects.get(contract_id=contract["contract_id"])
-                    itm, _ = EveType.objects.get_or_create_esi(id=item["type_id"])
+                # Prepare objects for bulk create using the new 'item_data' dictionary format
+                for item_data in contract_items:
+                    itm, _ = EveType.objects.get_or_create_esi(id=item_data["type_id"])
 
                     contract_item = ContractItem(
                         contract=cont,
                         eve_type=itm,
-                        quantity=item["quantity"],
+                        quantity=item_data["quantity"],
                     )
-
                     objs.append(contract_item)
 
                 try:
-                    ContractItem.objects.bulk_create(objs)
-                    logger.debug(
-                        "Succesfully added %s items for contract %s into database"
-                        % (len(objs), contract["contract_id"])
-                    )
+                    if objs:  # Only attempt bulk create if we have actual items
+                        ContractItem.objects.bulk_create(objs)
+                        logger.debug(
+                            "Succesfully added %s items for contract %s into database"
+                            % (len(objs), contract["contract_id"])
+                        )
                 except Error as e:
                     logger.error(
                         "Error adding items for contract %s: %s"
@@ -706,27 +730,30 @@ class Owner(models.Model):
         if not fetch_esi_status().is_ok:
             return "Esi status Unknown"
 
-        # 1. Always check NPC stations first
-        if structid <= 100000000:
-            return EveEntity.objects.resolve_name(structid)
-
-        # 2. Get or Create the record in the database
+        # 1. Attempt to get name from Cache first (Universal lookup)
         cache_obj, created = StructureNameCache.objects.get_or_create(
             structure_id=structid, defaults={"name": "Unknown"}
         )
 
-        # If we already have a known name, return it
         if cache_obj.name != "Unknown":
             return cache_obj.name
 
-        # 3. If name is "Unknown", fetch from ESI to try and update it
+        # 2. Logic for NPC Stations
+        if structid <= 100000000:
+            resolved_name = EveEntity.objects.resolve_name(structid)
+            # Update cache with NPC name
+            cache_obj.name = resolved_name
+            cache_obj.save()
+            return resolved_name
+
+        # 3. Logic for Player Structures (ESI Fetch)
         logger.debug(f"Name for structure {structid} is Unknown, fetching from ESI.")
         try:
             op = esi.client.Universe.GetUniverseStructuresStructureId(
                 structure_id=structid, token=token
             )
 
-            # Force Cache Bypass so we don't get 304s while trying to update
+            # Force Cache Bypass
             if not hasattr(op, "headers"):
                 op.headers = {}
             op.headers["If-None-Match"] = ""
@@ -734,19 +761,19 @@ class Owner(models.Model):
 
             raw_label = op.results()
 
-            # --- THE FIX: Unpack the list if ESI wrapped the object ---
+            # Unpack list if ESI returned a list-wrapped object
             label = (
                 raw_label[0]
                 if isinstance(raw_label, list) and len(raw_label) > 0
                 else raw_label
             )
 
-            # Extract the name safely
+            # Extract name safely
             name = getattr(label, "name", "Unknown")
             if name == "Unknown" and isinstance(label, dict):
                 name = label.get("name", "Unknown")
 
-            # Update cache if we found a valid name
+            # Update cache if a valid name was found
             if name != "Unknown":
                 cache_obj.name = name
                 cache_obj.save()
@@ -756,7 +783,6 @@ class Owner(models.Model):
             return "Unknown"
 
         except Exception as ex:
-            # Handle 304 or ESI errors gracefully
             error_msg = str(ex)
             if "304" in error_msg or "HTTPNotModified" in error_msg:
                 logger.debug(
