@@ -9,6 +9,7 @@ from django.db import Error, models
 from django.utils.translation import gettext as _
 from esi.errors import TokenExpiredError, TokenInvalidError
 from esi.models import Token
+from esi.openapi_clients import ESIClientProvider
 from eveuniverse.models import EveEntity, EveSolarSystem, EveType
 
 from allianceauth.authentication.models import CharacterOwnership, State
@@ -29,9 +30,20 @@ from .app_settings import (
     get_site_url,
 )
 from .decorators import fetch_token_for_owner
-from .providers import esi
 
 logger = get_extension_logger(__name__)
+
+esi = ESIClientProvider(
+    compatibility_date="2025-07-23",
+    ua_appname="MyProject",
+    ua_version="0.0.1a1",
+    operations=[
+        "GetCharactersCharacterIdContracts",
+        "GetCorporationsCorporationIdContracts",
+        "GetUniverseStructuresStructureId",
+        "GetUniverseStructuresStructureId",
+    ],
+)
 
 
 def get_sentinel_user():
@@ -678,62 +690,103 @@ class Owner(models.Model):
                 )
 
     @fetch_token_for_owner(["esi-universe.read_structures.v1"])
-    def _get_location_name(self, token, structid) -> list:
+    def _get_location_name(self, token, structid) -> str:
         if not fetch_esi_status().is_ok:
             return "Unknown"
-        if structid <= 100000000:  # likely to be NPC station
+
+        # Likely to be NPC station
+        if structid <= 100000000:
             return EveEntity.objects.resolve_name(structid)
 
-        operation = esi.client.Universe.get_universe_structures_structure_id(
-            structure_id=structid, token=token.valid_access_token()
-        )
-        operation.request_config.also_return_response = True
-
         try:
-            label, response = operation.result()
-        except OSError as ex:
-            logger.error("Error fetching location information %s" % (ex))
-            return "Unknown"
+            # Use the global 'esi' provider pattern
+            # Pass 'token=token' directly (no .valid_access_token() string)
+            res = esi.client.Universe.GetUniverseStructuresStructureId(
+                structure_id=structid, token=token
+            )
 
-        if response.status_code != 200:
+            # Get the parsed JSON data
+            label = res.results()
+
+            # Handle both Pydantic models and raw dicts safely
+            if hasattr(label, "name"):
+                return label.name
+            elif isinstance(label, dict) and "name" in label:
+                return label["name"]
+            else:
+                return "Unknown"
+
+        except Exception as ex:
+            # If ESI returns a 403 (No access), 404 (Not found), or 304, it lands here
+            logger.error(
+                f"Error fetching location information for structure {structid}: {ex}"
+            )
             return "Unknown"
-        return label["name"]
 
     @fetch_token_for_owner(["esi-contracts.read_character_contracts.v1"])
     def _fetch_contracts(self, token) -> list:
         character_id = self.character.character.character_id
-
-        esi_contracts = esi.client.Contracts.get_characters_character_id_contracts(
-            character_id=character_id,
-            token=token.valid_access_token(),
-        ).results()
-
         contracts = []
 
-        for esi_contract in esi_contracts:
-            contract = esi_contract
-            contract["is_corporation"] = False
+        try:
+            res = esi.client.Contracts.GetCharactersCharacterIdContracts(
+                character_id=character_id,
+                token=token,
+            )
+            esi_contracts = res.results()
 
-            contracts.append(contract)
+            for esi_contract in esi_contracts:
+                try:
+                    contract = dict(esi_contract)
+                except (TypeError, AttributeError):
+                    contract = esi_contract.model_dump()
+
+                contract["is_corporation"] = False
+                contracts.append(contract)
+
+        except Exception as e:
+            # Catch the 304 Not Modified exception safely
+            if "HTTPNotModified" in str(type(e)) or "304" in str(e):
+                logger.debug(
+                    f"Character contracts for {character_id} not modified (304). Skipping."
+                )
+            else:
+                # If it's a real error, log it and re-raise
+                logger.error(f"Error fetching character contracts: {e}")
+                raise e
 
         return contracts
 
     @fetch_token_for_owner(["esi-contracts.read_corporation_contracts.v1"])
     def _fetch_corporation_contracts(self, token) -> list:
         corporation_id = self.character.character.corporation_id
-
-        esi_contracts = esi.client.Contracts.get_corporations_corporation_id_contracts(
-            corporation_id=corporation_id,
-            token=token.valid_access_token(),
-        ).results()
-
         contracts = []
 
-        for esi_contract in esi_contracts:
-            contract = esi_contract
-            contract["is_corporation"] = True
+        try:
+            res = esi.client.Contracts.GetCorporationsCorporationIdContracts(
+                corporation_id=corporation_id,
+                token=token,
+            )
+            esi_contracts = res.results()
 
-            contracts.append(contract)
+            for esi_contract in esi_contracts:
+                try:
+                    contract = dict(esi_contract)
+                except (TypeError, AttributeError):
+                    contract = esi_contract.model_dump()
+
+                contract["is_corporation"] = True
+                contracts.append(contract)
+
+        except Exception as e:
+            # Catch the 304 Not Modified exception safely
+            if "HTTPNotModified" in str(type(e)) or "304" in str(e):
+                logger.debug(
+                    f"Corporation contracts for {corporation_id} not modified (304). Skipping."
+                )
+            else:
+                logger.error(f"Error fetching corporation contracts: {e}")
+                raise e
 
         return contracts
 
