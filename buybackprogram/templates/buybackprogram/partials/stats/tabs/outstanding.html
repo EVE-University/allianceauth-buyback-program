@@ -37,9 +37,6 @@
                                 {% for note in tracking.contract.notes %}
                                     <i style="color: {{note.color}};" class="fas {{note.icon}}" title="{{note.message}}"></i>
                                 {% endfor %}
-                                {% if tracking.additional_notes %}
-                                    <i style="color: #17a2b8;" class="fas fa-info-circle" title="Seller Note: {{ tracking.additional_notes }}" data-toggle="tooltip"></i>
-                                {% endif %}
                             </td>
 
                             <td><a class="btn btn-info btn-sm" href="{% url 'buybackprogram:contract_details' contract_title=tracking.tracking_number %}">

@@ -711,7 +711,6 @@ class Owner(models.Model):
             return EveEntity.objects.resolve_name(structid)
 
         # 2. Get or Create the record in the database
-        # This ensures the structure_id always exists in your table.
         cache_obj, created = StructureNameCache.objects.get_or_create(
             structure_id=structid, defaults={"name": "Unknown"}
         )
@@ -727,9 +726,24 @@ class Owner(models.Model):
                 structure_id=structid, token=token
             )
 
-            label = op.results()
+            # Force Cache Bypass so we don't get 304s while trying to update
+            if not hasattr(op, "headers"):
+                op.headers = {}
+            op.headers["If-None-Match"] = ""
+            op.headers["Cache-Control"] = "no-cache"
+
+            raw_label = op.results()
+
+            # --- THE FIX: Unpack the list if ESI wrapped the object ---
+            label = (
+                raw_label[0]
+                if isinstance(raw_label, list) and len(raw_label) > 0
+                else raw_label
+            )
+
+            # Extract the name safely
             name = getattr(label, "name", "Unknown")
-            if isinstance(label, dict):
+            if name == "Unknown" and isinstance(label, dict):
                 name = label.get("name", "Unknown")
 
             # Update cache if we found a valid name
