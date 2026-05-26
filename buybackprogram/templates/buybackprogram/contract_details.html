@@ -22,12 +22,6 @@
                         <div class="card-header">{% trans "Contract Notes" %}</div>
                         <div class="card-body">
                             {% include "buybackprogram/partials/details/warning.html" %}
-
-                            {% if tracking.additional_notes %}
-                                <div>
-                                    {{ tracking.additional_notes|linebreaksbr }}
-                                </div>
-                            {% endif %}
                         </div>
                     </div>
                 </div>

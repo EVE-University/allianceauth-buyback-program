@@ -4,18 +4,20 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0017_alter_contract_price_alter_contract_volume_and_more'),
+        ("buybackprogram", "0017_alter_contract_price_alter_contract_volume_and_more"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='StructureNameCache',
+            name="StructureNameCache",
             fields=[
-                ('structure_id', models.BigIntegerField(primary_key=True, serialize=False)),
-                ('name', models.CharField(max_length=255)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
+                (
+                    "structure_id",
+                    models.BigIntegerField(primary_key=True, serialize=False),
+                ),
+                ("name", models.CharField(max_length=255)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
             ],
         ),
     ]

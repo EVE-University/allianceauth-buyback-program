@@ -297,28 +297,39 @@ class Owner(models.Model):
                     )
                 )
 
-                if not contract["is_corporation"]:
-                    logger.debug(
-                        "Looking up items for %s via character endpoint"
-                        % contract["contract_id"]
-                    )
-                    # Get all items in the contract
-                    contract_items = esi.client.Contracts.GetCharactersCharacterIdContractsContractIdItems(
-                        character_id=character_id,
-                        contract_id=contract["contract_id"],
-                        token=token,
-                    ).results()
+                try:
+                    if not contract["is_corporation"]:
+                        raw_items = esi.client.Contracts.GetCharactersCharacterIdContractsContractIdItems(
+                            character_id=character_id,
+                            contract_id=contract["contract_id"],
+                            token=token,
+                        ).results()
+                    else:
+                        raw_items = esi.client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
+                            corporation_id=corporation_id,
+                            contract_id=contract["contract_id"],
+                            token=token,
+                        ).results()
 
-                else:
-                    logger.debug(
-                        "Looking up items for %s via corporation endpoint"
-                        % contract["contract_id"]
-                    )
-                    contract_items = esi.client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
-                        corporation_id=corporation_id,
-                        contract_id=contract["contract_id"],
-                        token=token,
-                    ).results()
+                    # Convert the objects to a list of dictionaries safely
+                    contract_items = []
+                    for item in raw_items:
+                        try:
+                            contract_items.append(dict(item))
+                        except (TypeError, AttributeError):
+                            contract_items.append(item.model_dump())
+
+                except Exception as e:
+                    if "304" in str(e) or "HTTPNotModified" in str(e):
+                        logger.debug(
+                            f"ESI returned 304 for items in contract {contract['contract_id']}. Skipping."
+                        )
+                        contract_items = []
+                    else:
+                        logger.error(
+                            f"Fatal error fetching items for {contract['contract_id']}: {e}"
+                        )
+                        raise e
 
                 logger.debug(
                     "%s items found in contract %s"
@@ -329,29 +340,20 @@ class Owner(models.Model):
                     user=tracking.program.owner.user
                 ).values_list("character__corporation_id", flat=True)
 
-                logger.debug("Got corporations for contract owner: %s" % corporations)
-
+                # Prepare objects for bulk create (using the new contract_items list of dicts)
                 objs = []
                 items = []
-
-                # Prepare objects for bulk create
-                for item in contract_items:
+                for item_data in contract_items:  # Use item_data which is now a dict
                     cont = Contract.objects.get(contract_id=contract["contract_id"])
-                    itm, _ = EveType.objects.get_or_create_esi(id=item["type_id"])
+                    itm, _ = EveType.objects.get_or_create_esi(id=item_data["type_id"])
 
                     contract_item = ContractItem(
                         contract=cont,
                         eve_type=itm,
-                        quantity=item["quantity"],
+                        quantity=item_data["quantity"],
                     )
-
                     objs.append(contract_item)
-
-                    items.append(
-                        str(EveType.objects.get(id=item["type_id"]))
-                        + " x "
-                        + str(item["quantity"])
-                    )
+                    items.append(f"{itm.name} x {item_data['quantity']}")
 
                 try:
                     ContractItem.objects.bulk_create(objs)
@@ -993,8 +995,8 @@ class Owner(models.Model):
                 contract=contract,
                 icon="fa-info-circle",
                 color="#17a2b8",
-                header="Additional notes",
-                message="Seller Note: %s" % tracking.additional_notes,
+                header="Note from seller",
+                message="%s" % tracking.additional_notes,
             )
 
             notes.append(note)
