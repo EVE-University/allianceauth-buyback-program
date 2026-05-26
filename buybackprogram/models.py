@@ -41,7 +41,8 @@ esi = ESIClientProvider(
         "GetCharactersCharacterIdContracts",
         "GetCorporationsCorporationIdContracts",
         "GetUniverseStructuresStructureId",
-        "GetUniverseStructuresStructureId",
+        "GetCharactersCharacterIdContractsContractIdItems",
+        "GetCorporationsCorporationIdContractsContractIdItems",
     ],
 )
 
@@ -298,10 +299,10 @@ class Owner(models.Model):
                         % contract["contract_id"]
                     )
                     # Get all items in the contract
-                    contract_items = esi.client.Contracts.get_characters_character_id_contracts_contract_id_items(
+                    contract_items = esi.client.Contracts.GetCharactersCharacterIdContractsContractIdItems(
                         character_id=character_id,
                         contract_id=contract["contract_id"],
-                        token=token.valid_access_token(),
+                        token=token,
                     ).results()
 
                 else:
@@ -309,10 +310,10 @@ class Owner(models.Model):
                         "Looking up items for %s via corporation endpoint"
                         % contract["contract_id"]
                     )
-                    contract_items = esi.client.Contracts.get_corporations_corporation_id_contracts_contract_id_items(
+                    contract_items = esi.client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
                         corporation_id=corporation_id,
                         contract_id=contract["contract_id"],
-                        token=token.valid_access_token(),
+                        token=token,
                     ).results()
 
                 logger.debug(
@@ -614,10 +615,10 @@ class Owner(models.Model):
                         % contract["contract_id"]
                     )
                     # Get all items in the contract
-                    contract_items = esi.client.Contracts.get_characters_character_id_contracts_contract_id_items(
+                    contract_items = esi.client.Contracts.GetCharactersCharacterIdContractsContractIdItems(
                         character_id=character_id,
                         contract_id=contract["contract_id"],
-                        token=token.valid_access_token(),
+                        token=token,
                     ).results()
 
                 else:
@@ -625,10 +626,10 @@ class Owner(models.Model):
                         "Looking up items for %s via corporation endpoint"
                         % contract["contract_id"]
                     )
-                    contract_items = esi.client.Contracts.get_corporations_corporation_id_contracts_contract_id_items(
+                    contract_items = esi.client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
                         corporation_id=corporation_id,
                         contract_id=contract["contract_id"],
-                        token=token.valid_access_token(),
+                        token=token,
                     ).results()
 
                 logger.debug(
@@ -990,16 +991,6 @@ class Owner(models.Model):
         if self.character is None:
             logger.error("%s: No character configured to sync", self)
             error = self.ERROR_NO_CHARACTER
-
-        # abort if character does not have sufficient permissions
-        elif self.corporation and not self.character.user.has_perm(
-            "buybackprogram.manage_programs"
-        ):
-            logger.error(
-                "%s: This character does not have sufficient permission to sync contracts",
-                self,
-            )
-            error = self.ERROR_INSUFFICIENT_PERMISSIONS
 
         # abort if character does not have sufficient permissions
         elif not self.character.user.has_perm("buybackprogram.manage_programs"):
