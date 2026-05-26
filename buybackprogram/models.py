@@ -152,6 +152,10 @@ class Owner(models.Model):
                 for contract in all_contracts:
                     # Only get contracts with the correct prefill ticker
                     if tracking.tracking_number in contract["title"]:
+                        logger.debug(
+                            "Found matching tracking for: %s, starting processing"
+                            % tracking.tracking_number
+                        )
                         self._process_contract(contract, tracking, token)
 
                         tracked_contrats.append(contract)
@@ -362,6 +366,9 @@ class Owner(models.Model):
                     )
 
                 # Check and see if any notifications/warnings should be set on the contract
+                logger.debug(
+                    "Starting contract notification check to see if we need to add any notification icons"
+                )
                 self._set_contract_notifications(
                     tracking, obj, corporations, tracking.program
                 )
@@ -692,36 +699,56 @@ class Owner(models.Model):
 
     @fetch_token_for_owner(["esi-universe.read_structures.v1"])
     def _get_location_name(self, token, structid) -> str:
-        if not fetch_esi_status().is_ok:
-            return "Unknown"
+        logger.debug(f"Starting location name fetch for ID: {structid}")
 
-        # Likely to be NPC station
+        if not fetch_esi_status().is_ok:
+            return "Esi status Unknown"
+
+        # 1. Always check NPC stations first
         if structid <= 100000000:
             return EveEntity.objects.resolve_name(structid)
 
+        # 2. Get or Create the record in the database
+        # This ensures the structure_id always exists in your table.
+        cache_obj, created = StructureNameCache.objects.get_or_create(
+            structure_id=structid, defaults={"name": "Unknown"}
+        )
+
+        # If we already have a known name, return it
+        if cache_obj.name != "Unknown":
+            return cache_obj.name
+
+        # 3. If name is "Unknown", fetch from ESI to try and update it
+        logger.debug(f"Name for structure {structid} is Unknown, fetching from ESI.")
         try:
-            # Use the global 'esi' provider pattern
-            # Pass 'token=token' directly (no .valid_access_token() string)
-            res = esi.client.Universe.GetUniverseStructuresStructureId(
+            op = esi.client.Universe.GetUniverseStructuresStructureId(
                 structure_id=structid, token=token
             )
 
-            # Get the parsed JSON data
-            label = res.results()
+            label = op.results()
+            name = getattr(label, "name", "Unknown")
+            if isinstance(label, dict):
+                name = label.get("name", "Unknown")
 
-            # Handle both Pydantic models and raw dicts safely
-            if hasattr(label, "name"):
-                return label.name
-            elif isinstance(label, dict) and "name" in label:
-                return label["name"]
-            else:
-                return "Unknown"
+            # Update cache if we found a valid name
+            if name != "Unknown":
+                cache_obj.name = name
+                cache_obj.save()
+                logger.debug(f"Successfully updated cache for {structid} to: {name}")
+                return name
+
+            return "Unknown"
 
         except Exception as ex:
-            # If ESI returns a 403 (No access), 404 (Not found), or 304, it lands here
-            logger.error(
-                f"Error fetching location information for structure {structid}: {ex}"
-            )
+            # Handle 304 or ESI errors gracefully
+            error_msg = str(ex)
+            if "304" in error_msg or "HTTPNotModified" in error_msg:
+                logger.debug(
+                    f"ESI returned 304 for {structid}. Name remains 'Unknown'."
+                )
+            else:
+                logger.error(f"Error fetching location info for {structid}: {ex}")
+
             return "Unknown"
 
     @fetch_token_for_owner(["esi-contracts.read_character_contracts.v1"])
@@ -819,7 +846,7 @@ class Owner(models.Model):
             )
 
     def _set_contract_notifications(self, tracking, contract, corporations, program):
-        # List for all notes
+        # List for all notes/notification icons for contracts
         notes = []
 
         # Get structure id for tracked contract
@@ -862,6 +889,8 @@ class Owner(models.Model):
             )
 
             notes.append(note)
+        else:
+            logger.debug("Tracked items match the contract items, all good.")
 
         # If our tracked price is different than the actual contract price
         # We round the numbers in here as most players do not use decimals ingame and the prices might be off by the digits
@@ -962,9 +991,10 @@ class Owner(models.Model):
         if tracking.additional_notes:
             note = ContractNotification(
                 contract=contract,
-                icon="fa-message",
+                icon="fa-info-circle",
+                color="#17a2b8",
                 header="Additional notes",
-                message="Extra notes provided by the seller",
+                message="Seller Note: %s" % tracking.additional_notes,
             )
 
             notes.append(note)
@@ -1492,3 +1522,14 @@ class Faq(models.Model):
     )
 
     body = models.TextField()
+
+
+class StructureNameCache(models.Model):
+    """Local cache for structure names to avoid ESI lookups and 304 errors"""
+
+    structure_id = models.BigIntegerField(primary_key=True)
+    name = models.CharField(max_length=255)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.structure_id}: {self.name}"
