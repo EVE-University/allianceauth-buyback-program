@@ -3,8 +3,10 @@ notifications helper
 """
 import requests
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.humanize.templatetags.humanize import intcomma
+from django.urls import reverse
 
 from allianceauth.notifications import notify
 from allianceauth.services.hooks import get_extension_logger
@@ -25,11 +27,16 @@ def send_aa_discordbot_notification(user, message):
 
         contract = message["contract"]
         tracking = message["tracking"]
+        contract_path = reverse(
+            "buybackprogram:contract_details", args=[tracking.tracking_number]
+        )
+        contract_url = f"{settings.SITE_URL}{contract_path}"
 
         embed = Embed(
             description=message["contract_items"],
             title=message["title"],
             color=message["color"],
+            url=contract_url,
         )
 
         embed.add_field(
@@ -54,6 +61,10 @@ def send_aa_discordbot_notification(user, message):
             name="Value", value=str(intcomma(int(contract.price))) + " ISK", inline=True
         )
         embed.add_field(name="Notes", value=str(message["notes"]), inline=False)
+
+        embed.add_field(
+            name="Link", value=f"[View Contract]({contract_url})", inline=False
+        )
 
         send_message(user_pk=user, embed=embed)
 
@@ -84,6 +95,11 @@ def send_aa_discordbot_channel_notification(channel_id, message):
 def send_user_notification(user: User, level: str, message: dict) -> None:
     contract = message["contract"]
     tracking = message["tracking"]
+
+    contract_path = reverse(
+        "buybackprogram:contract_details", args=[tracking.tracking_number]
+    )
+    contract_url = f"{settings.SITE_URL}{contract_path}"
 
     msg = (
         "Date issued: "
@@ -172,11 +188,20 @@ def send_user_notification(user: User, level: str, message: dict) -> None:
                 Embed.Field(name="Notes", value=str(message["notes"]), inline=False)
             )
 
+            fields.append(
+                Embed.Field(
+                    name="Link",
+                    value=str(message["[View Contract]({contract_url})"]),
+                    inline=False,
+                )
+            )
+
             embed = Embed(
                 title=message["title"],
                 color=message["color"],
                 fields=fields,
                 author=Embed.Author(name="AA Buyback Program"),
+                url=contract_url,
             )
 
             if user.discord.uid:
@@ -224,6 +249,10 @@ def send_message_to_discord_channel(
 
     contract = message["contract"]
     tracking = message["tracking"]
+    contract_path = reverse(
+        "buybackprogram:contract_details", args=[tracking.tracking_number]
+    )
+    contract_url = f"{settings.SITE_URL}{contract_path}"
 
     data["embeds"] = [
         {
@@ -267,6 +296,11 @@ def send_message_to_discord_channel(
                     "inline": True,
                 },
                 {"name": "Notes", "value": str(message["notes"]), "inline": False},
+                {
+                    "name": "Link",
+                    "value": f"[View Contract]({contract_url})",
+                    "inline": False,
+                },
             ],
         }
     ]
