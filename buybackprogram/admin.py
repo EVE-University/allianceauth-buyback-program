@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Contract, Faq, Location, Owner, Program
+from .models import Contract, Faq, Location, Owner, Program, StaticItemPrice
 
 # Register your models here.
 
@@ -43,6 +43,12 @@ class FaqAdmin(admin.ModelAdmin):
         "header",
         "body",
     )
+
+
+@admin.register(StaticItemPrice)
+class StaticItemPriceAdmin(admin.ModelAdmin):
+    list_display = ("program", "eve_type", "price")
+    search_fields = ("program__name", "eve_type__name")
 
 
 admin.site.register(Program, ProgramAdmin)

@@ -57,6 +57,16 @@ urlpatterns = [
         name="program_item_remove",
     ),
     path(
+        "program/<int:program_pk>/edit_static_price",
+        special_taxes.program_edit_static_price,
+        name="program_edit_static_price",
+    ),
+    path(
+        "program/<int:program_pk>/static_price/<int:price_pk>/remove",
+        special_taxes.remove_static_price,
+        name="remove_static_price",
+    ),
+    path(
         "program/<int:program_pk>/remove_all",
         special_taxes.program_item_remove_all,
         name="program_item_remove_all",

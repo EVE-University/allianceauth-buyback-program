@@ -36,6 +36,8 @@ Section Order:
 
 ### Added
 - Adds AA5 compatibility
+- Rampancy Data Dump NPC loot pricing for red loot, closes #111
+- Added option to set static prices for items, closes #81
 
 ### Changed
 - Minimum eveuniverse version set to 2.0.0

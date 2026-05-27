@@ -36,6 +36,7 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
   - Hauling fuel cost
   - Dynamic low price density tax
   - NPC price for NPC buy orders
+  - Static prices per item
 - Best price variant for ore:
   - Supports raw, compressed, refined and any combination of the 3.
   - Will calculate price by the best available pricing method
@@ -342,11 +343,13 @@ You can send notifications about new contracts directly into the discord channel
 
 > :information_source: Requires the [aa-discordbot plugin](https://github.com/pvyParts/allianceauth-discordbot) or [discordproxy app](https://gitlab.com/ErikKalkoken/discordproxy) to work
 
-### Step 9 - Special Taxes
+### Step 9 - Special Prices
 
 You can modify individual item settings or allow items for a program that has set `allow all items = False` via the `special taxes` menu for each program.
 
 Set a item specific tax for each item. The tax wil be applied on top of the default tax for the program. You can also disallow an item from being accepted in the contract completely.
+
+You can also set **static prices**. Items with static prices are absolute prices and have no taxes or price dencity costs added on them.
 
 > :information_source: The item specific tax can also be a negative value allowing you to decrease taxes on certain items.
 

@@ -1575,3 +1575,28 @@ class StructureNameCache(models.Model):
 
     def __str__(self):
         return f"{self.structure_id}: {self.name}"
+
+
+class StaticItemPrice(models.Model):
+    """Allows setting a manual/static buy price for items in a specific program"""
+
+    program = models.ForeignKey(
+        Program,
+        on_delete=models.CASCADE,
+        related_name="static_prices",
+        help_text="The program this price applies to",
+    )
+    eve_type = models.ForeignKey(
+        EveType,
+        on_delete=models.CASCADE,
+        help_text="The item to set a static price for",
+    )
+    price = models.DecimalField(
+        max_digits=20,
+        decimal_places=2,
+        help_text="The static price to use instead of market data",
+    )
+
+    class Meta:
+        unique_together = ["program", "eve_type"]
+        default_permissions = ()

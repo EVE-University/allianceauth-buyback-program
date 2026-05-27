@@ -58,6 +58,30 @@ class ProgramItemForm(forms.Form):
             ).exclude(eve_group__eve_category__id=9)
 
 
+class StaticItemPriceForm(forms.Form):
+    item_type = forms.ModelChoiceField(
+        queryset=EveType.objects.none(),
+        label="Item type",
+        help_text="Start typing to search for an item.",
+        empty_label=None,
+    )
+    price = forms.DecimalField(
+        label="Static Buy Price (ISK)",
+        max_digits=20,
+        decimal_places=2,
+        min_value=0,
+    )
+
+    def __init__(self, *args, **kwargs):
+        value = kwargs.pop("value", None)
+        super(StaticItemPriceForm, self).__init__(*args, **kwargs)
+        if value is not None:
+            self.fields["item_type"].queryset = EveType.objects.filter(
+                pk=value,
+                published=True,
+            ).exclude(eve_group__eve_category__id=9)
+
+
 class ProgramMarketGroupForm(forms.Form):
     marketgroup = forms.ModelChoiceField(
         queryset=EveMarketGroup.objects.none(),

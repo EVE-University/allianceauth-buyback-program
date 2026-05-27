@@ -24,7 +24,13 @@ from buybackprogram.constants import (
     ORE_EVE_GROUPS,
     RED_LOOT_TYPE_IDS,
 )
-from buybackprogram.models import ItemPrices, ProgramItem, Tracking, TrackingItem
+from buybackprogram.models import (
+    ItemPrices,
+    ProgramItem,
+    StaticItemPrice,
+    Tracking,
+    TrackingItem,
+)
 from buybackprogram.notes import (
     note_compressed_price_used,
     note_item_disallowed,
@@ -38,6 +44,7 @@ from buybackprogram.notes import (
     note_price_outdated,
     note_raw_price_used,
     note_refined_price_used,
+    note_static_price_used,
     note_unpublished_item,
 )
 from buybackprogram.tasks import valid_janice_api_key
@@ -256,14 +263,37 @@ def get_price_dencity_tax(
 def get_item_prices(item_type, name, quantity, program):
     notes = []
     has_price_variants = False
+    is_static = False
+
+    # --- NEW STATIC PRICE LOGIC ---
+    # Check if a static price exists for this specific item in this program
+    static_price_obj = StaticItemPrice.objects.filter(
+        program=program, eve_type=item_type
+    ).first()
 
     # Get special taxes and see if our item belongs to this table
     program_item_settings = ProgramItem.objects.filter(
         program=program, item_type__id=item_type.id
     ).first()
 
-    # Get item raw price information
-    item_price = get_or_create_prices(item_type.id)
+    if static_price_obj:
+        logger.debug(f"Static price found for {name}: {static_price_obj.price}")
+        is_static = True
+        # Return a structure that mimics ItemPrices but uses our static value
+        # We override the buy/sell values with the static price
+        item_price = type(
+            "obj",
+            (object,),
+            {
+                "buy": static_price_obj.price,
+                "sell": static_price_obj.price,
+                "updated": timezone.now(),
+            },
+        )
+        notes.append(note_static_price_used(name, static_price_obj.price))
+    else:
+        # Existing logic for standard market prices
+        item_price = get_or_create_prices(item_type.id)
 
     # Check what items are allowed
     if program.allow_all_items:
@@ -310,6 +340,7 @@ def get_item_prices(item_type, name, quantity, program):
                 "buy": item_price.buy,
                 "sell": item_price.sell,
                 "raw_price_used": False,
+                "is_static": is_static,
             }
 
         else:
@@ -320,6 +351,7 @@ def get_item_prices(item_type, name, quantity, program):
                 "buy": item_price.buy,
                 "sell": item_price.sell,
                 "raw_price_used": True,
+                "is_static": is_static,
             }
 
         notes.append(note_missing_jita_buy(item_price.buy, name))
@@ -504,7 +536,14 @@ def get_item_values(item_type, item_prices, program):
         )
         program_tax = program.tax
         item_tax = get_item_tax(program, item_type.id)
-        tax_multiplier = (100 - (program_tax + item_tax + price_dencity_tax)) / 100
+
+        if item_prices["raw_prices"].get("is_static", False):
+            tax_multiplier = 1
+            program_tax = 0
+            item_tax = 0
+            price_dencity_tax = 0
+        else:
+            tax_multiplier = (100 - (program_tax + item_tax + price_dencity_tax)) / 100
 
         logger.debug("Values: Calculating type value for %s" % item_type)
 
@@ -644,7 +683,16 @@ def get_item_values(item_type, item_prices, program):
                 )
             program_tax = program.tax
             refining_rate = float(program.refining_rate) / 100
-            tax_multiplier = (100 - (program_tax + item_tax + price_dencity_tax)) / 100
+
+            if item_prices["raw_prices"].get("is_static", False):
+                tax_multiplier = 1
+                program_tax = 0
+                item_tax = 0
+                price_dencity_tax = 0
+            else:
+                tax_multiplier = (
+                    100 - (program_tax + item_tax + price_dencity_tax)
+                ) / 100
 
             raw_value = quantity * refining_rate * price
             value = raw_value * tax_multiplier
@@ -733,7 +781,13 @@ def get_item_values(item_type, item_prices, program):
         )
         program_tax = program.tax
         item_tax = get_item_tax(program, item_type.id)
-        tax_multiplier = (100 - (program_tax + item_tax + price_dencity_tax)) / 100
+        if item_prices["raw_prices"].get("is_static", False):
+            tax_multiplier = 1
+            program_tax = 0
+            item_tax = 0
+            price_dencity_tax = 0
+        else:
+            tax_multiplier = (100 - (program_tax + item_tax + price_dencity_tax)) / 100
 
         logger.debug("Values: Calculating compression value for %s" % item_type.id)
 
@@ -813,7 +867,14 @@ def get_item_values(item_type, item_prices, program):
         )
         program_tax = program.tax
         item_tax = get_item_tax(program, item_type.id)
-        tax_multiplier = (100 - (program_tax + item_tax + price_dencity_tax)) / 100
+
+        if item_prices["raw_prices"].get("is_static", False):
+            tax_multiplier = 1
+            program_tax = 0
+            item_tax = 0
+            price_dencity_tax = 0
+        else:
+            tax_multiplier = (100 - (program_tax + item_tax + price_dencity_tax)) / 100
 
         logger.debug("Values: Calculating npc value for %s" % item_type)
 

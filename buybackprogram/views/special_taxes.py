@@ -6,8 +6,12 @@ from eveuniverse.models import EveMarketGroup, EveType
 
 from allianceauth.services.hooks import get_extension_logger
 
-from buybackprogram.forms import ProgramItemForm, ProgramMarketGroupForm
-from buybackprogram.models import Program, ProgramItem
+from buybackprogram.forms import (
+    ProgramItemForm,
+    ProgramMarketGroupForm,
+    StaticItemPriceForm,
+)
+from buybackprogram.models import Program, ProgramItem, StaticItemPrice
 from buybackprogram.utils import messages_plus
 
 logger = get_extension_logger(__name__)
@@ -18,10 +22,12 @@ logger = get_extension_logger(__name__)
 def program_special_taxes(request, program_pk):
     program = Program.objects.get(pk=program_pk)
     program_items = ProgramItem.objects.filter(program=program)
+    static_prices = StaticItemPrice.objects.filter(program=program)
 
     context = {
         "program": program,
         "program_items": program_items,
+        "static_prices": static_prices,
     }
 
     return render(request, "buybackprogram/program_special_taxes.html", context)
@@ -86,6 +92,63 @@ def program_edit_item(request, program_pk):
     }
 
     return render(request, "buybackprogram/program_edit_item.html", context)
+
+
+@login_required
+@permission_required("buybackprogram.manage_programs")
+def program_edit_static_price(request, program_pk):
+    program = Program.objects.get(pk=program_pk)
+    static_prices = StaticItemPrice.objects.filter(program=program)
+
+    if request.method != "POST":
+        form = StaticItemPriceForm()
+    else:
+        # Use item_type because that is the name of our field in the Form
+        form = StaticItemPriceForm(
+            request.POST,
+            value=int(request.POST["item_type"]),
+        )
+
+        if form.is_valid():
+            price = form.cleaned_data["price"]
+            # Get the object from the form's cleaned data
+            item_type = form.cleaned_data["item_type"]
+
+            StaticItemPrice.objects.update_or_create(
+                eve_type=item_type,
+                program=program,
+                defaults={"price": price},
+            )
+
+            messages_plus.success(
+                request,
+                format_html(
+                    "Set static price for <strong>{}</strong> to <strong>{}</strong> ISK",
+                    item_type.name,
+                    price,
+                ),
+            )
+            return HttpResponseRedirect(request.path_info)
+
+    context = {
+        "program": program,
+        "static_prices": static_prices,
+        "form": form,
+    }
+    return render(request, "buybackprogram/program_edit_static_price.html", context)
+
+
+@login_required
+@permission_required("buybackprogram.manage_programs")
+def remove_static_price(request, program_pk, price_pk):
+    static_price = StaticItemPrice.objects.get(pk=price_pk, program_id=program_pk)
+    name = static_price.eve_type.name
+    static_price.delete()
+    messages_plus.warning(
+        request,
+        format_html("Deleted static price for <strong>{}</strong> from program", name),
+    )
+    return redirect("buybackprogram:program_special_taxes", program_pk)
 
 
 @login_required

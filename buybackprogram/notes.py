@@ -1,3 +1,5 @@
+from django.contrib.humanize.templatetags.humanize import intcomma
+
 from allianceauth.services.hooks import get_extension_logger
 
 from buybackprogram.app_settings import (
@@ -212,4 +214,14 @@ def note_quantity_missing_from_tracking(name):
         % (name),
     }
 
+    return note
+
+
+def note_static_price_used(item_name, price):
+    note = {
+        "icon": "fa-tag",
+        "color": "green",
+        "header": "Static Price",
+        "message": "Using static price of %s ISK for %s" % (intcomma(price), item_name),
+    }
     return note
