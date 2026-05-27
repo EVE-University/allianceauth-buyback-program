@@ -8,7 +8,7 @@
 <div class="card">
   <h5 class="card-header">{% trans "Add Special Item Tax to Program" %}</h5>
   <div class="card-body">
-    {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+    {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
       <form class="form" action="{% url 'buybackprogram:program_edit_item' program_pk=program.id %}" method="POST">
         {% csrf_token %}
         {% bootstrap_form form %}

@@ -174,6 +174,7 @@ manage_programs | Can create new locations and buyback programs and manage their
 see_leaderboard | Can see the leaderboard stats for the programs that are visible for the user | Member State
 see_performance | Can see the performance stats for the programs that are visible to the user | Member / Managers
 see_all_statics | Can see all statistics in all buyback programs | Leadership
+manage_all_programs | Can manage any program | Leadership
 
 ### Step 7 - Program Setup
 

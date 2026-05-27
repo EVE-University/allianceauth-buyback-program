@@ -10,7 +10,7 @@
     {% trans "Program Special Taxes" %}
   </div>
   <div class="card-body">
-    {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+    {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
     <a class="btn btn-sm btn-warning" href="{% url 'buybackprogram:program_edit_item' program_pk=program.id %}"><i class="fas fa-plus"></i> {% trans "Add item" %}</a>
     <a class="btn btn-sm btn-warning" href="{% url 'buybackprogram:program_edit_marketgroup' program_pk=program.id %}"><i class="fas fa-plus"></i> {% trans "Add market group" %}</a>
     <a class="btn btn-sm btn-danger" href="{% url 'buybackprogram:program_item_remove_all' program_pk=program.id %}"><i class="fas fa-trash"></i> {% trans "Deleta all items" %}</a>
@@ -22,7 +22,7 @@
         <th style="text-align: center;">{% trans "Tax adjustment" %}</th>
         <th style="text-align: center;">{% trans "Total tax" %}</th>
         <th style="text-align: center;">{% trans "Is allowed" %}</th>
-        {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+        {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
           <th style="text-align: center;">{% trans "Actions" %}</th>
         {% endif %}
       </thead>
@@ -37,7 +37,7 @@
             {% else %}
               <td style="text-align: center;"><i class="fas fa-times" style="color:red;"></i></td>
             {% endif %}
-            {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+            {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
               <td style="text-align: center;">
                 <a class="btn btn-danger btn-sm" href="{% url 'buybackprogram:program_item_remove' item_pk=item.item_type.id program_pk=program.id %}">Delete</a>
 
@@ -56,7 +56,7 @@
     {% trans "Program Static Prices" %}
   </div>
   <div class="card-body">
-    {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+    {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
     <a class="btn btn-sm btn-warning" href="{% url 'buybackprogram:program_edit_static_price' program_pk=program.id %}"><i class="fas fa-plus"></i> {% trans "Add static price" %}</a>
     {% endif %}
     <p style="margin-top:5px;">{% trans "This section shows items with a fixed ISK buy price. These prices completely override market data for this program." %}</p>
@@ -64,7 +64,7 @@
       <thead>
         <th>Name</th>
         <th style="text-align: center;">{% trans "Static Price (ISK)" %}</th>
-        {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+        {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
           <th style="text-align: center;">{% trans "Actions" %}</th>
         {% endif %}
       </thead>
@@ -73,7 +73,7 @@
           <tr>
             <td>{{price_item.eve_type.name}}</td>
             <td style="text-align: center;">{{price_item.price|intcomma}}</td>
-            {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+            {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
               <td style="text-align: center;">
                 <a class="btn btn-danger btn-sm" href="{% url 'buybackprogram:remove_static_price' price_pk=price_item.id program_pk=program.id %}">Delete</a>
               </td>
@@ -81,7 +81,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="{% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}3{% else %}2{% endif %}" style="text-align: center;">
+            <td colspan="{% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}3{% else %}2{% endif %}" style="text-align: center;">
               {% trans "No static prices configured." %}
             </td>
           </tr>

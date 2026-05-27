@@ -71,6 +71,7 @@ class General(models.Model):
             ("see_leaderboard", "Can see leaderboards for all available programs."),
             ("see_performance", "Can see performance for all available programs."),
             ("see_all_statics", "Can see all program statics."),
+            ("manage_all_programs", "Can manage ALL buyback programs"),
         )
 
 
@@ -1350,6 +1351,15 @@ class Program(models.Model):
 
     class Meta:
         default_permissions = ()
+
+    def user_can_manage(self, user):
+        """Returns True if user is the owner OR has global admin permission"""
+        # Global permission bypasses ownership check entirely
+        if user.has_perm("buybackprogram.manage_all_programs"):
+            return True
+
+        # Otherwise, strictly check ownership
+        return self.owner.user == user
 
     def clean(self):
         super().clean()

@@ -68,7 +68,7 @@
 
                     <a class="btn btn-sm btn-warning" href="{% url 'buybackprogram:program_special_taxes' program_pk=program.id %}">{% trans "Special Prices" %}</a>
 
-                    {% if perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+                    {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
                         <a class="btn btn-sm btn-warning" href="{% url 'buybackprogram:program_edit' program_pk=program.id %}">{% trans "Edit program" %}</a>
                         <a class="btn btn-danger btn-sm" href="{% url 'buybackprogram:program_remove' program_pk=program.id %}">
                         {% trans "Delete" %}

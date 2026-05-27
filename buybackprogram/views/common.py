@@ -1,4 +1,8 @@
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import (
+    login_required,
+    permission_required,
+    user_passes_test,
+)
 from django.db.models import F, Q, Value
 from django.db.models.functions import Concat
 from django.http import JsonResponse
@@ -10,7 +14,7 @@ from allianceauth.services.hooks import get_extension_logger
 
 from buybackprogram.forms import UserSettingsForm
 from buybackprogram.models import Faq, Program, UserSettings
-from buybackprogram.utils import messages_plus
+from buybackprogram.utils import can_manage_program_test, messages_plus
 
 logger = get_extension_logger(__name__)
 
@@ -69,7 +73,7 @@ def faq(request):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def item_autocomplete(request):
     items = EveType.objects.filter(published=True).exclude(
         eve_group__eve_category__id=9
@@ -89,7 +93,7 @@ def item_autocomplete(request):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def solarsystem_autocomplete(request):
     items = EveSolarSystem.objects.all()
 
@@ -107,7 +111,7 @@ def solarsystem_autocomplete(request):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def marketgroup_autocomplete(request):
     items = EveMarketGroup.objects.all()
 

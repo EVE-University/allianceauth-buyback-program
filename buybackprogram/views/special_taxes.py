@@ -1,4 +1,9 @@
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib import messages
+from django.contrib.auth.decorators import (
+    login_required,
+    permission_required,
+    user_passes_test,
+)
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils.html import format_html
@@ -12,7 +17,7 @@ from buybackprogram.forms import (
     StaticItemPriceForm,
 )
 from buybackprogram.models import Program, ProgramItem, StaticItemPrice
-from buybackprogram.utils import messages_plus
+from buybackprogram.utils import can_manage_program_test, messages_plus
 
 logger = get_extension_logger(__name__)
 
@@ -34,7 +39,7 @@ def program_special_taxes(request, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_edit_item(request, program_pk):
     program = Program.objects.get(pk=program_pk)
 
@@ -95,10 +100,14 @@ def program_edit_item(request, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_edit_static_price(request, program_pk):
     program = Program.objects.get(pk=program_pk)
     static_prices = StaticItemPrice.objects.filter(program=program)
+
+    if not program.user_can_manage(request.user):
+        messages.error(request, "You do not have permission to manage this program.")
+        return redirect("buybackprogram:program_special_taxes", program_pk=program.id)
 
     if request.method != "POST":
         form = StaticItemPriceForm()
@@ -139,7 +148,7 @@ def program_edit_static_price(request, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def remove_static_price(request, program_pk, price_pk):
     static_price = StaticItemPrice.objects.get(pk=price_pk, program_id=program_pk)
     name = static_price.eve_type.name
@@ -152,7 +161,7 @@ def remove_static_price(request, program_pk, price_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_edit_marketgroup(request, program_pk):
     program = Program.objects.get(pk=program_pk)
 
@@ -240,7 +249,7 @@ def program_edit_marketgroup(request, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_item_remove(request, item_pk, program_pk):
     program_item = ProgramItem.objects.get(item_type=item_pk, program=program_pk)
 
@@ -260,7 +269,7 @@ def program_item_remove(request, item_pk, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_item_remove_all(request, program_pk):
     program_item = ProgramItem.objects.filter(program=program_pk)
 

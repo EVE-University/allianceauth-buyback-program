@@ -1,4 +1,4 @@
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
@@ -13,13 +13,13 @@ from allianceauth.services.hooks import get_extension_logger
 
 from buybackprogram.forms import LocationForm, ProgramForm
 from buybackprogram.models import Location, Owner, Program
-from buybackprogram.utils import messages_plus
+from buybackprogram.utils import can_manage_program_test, messages_plus
 
 logger = get_extension_logger(__name__)
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 @token_required(
     scopes=[
         "esi-contracts.read_character_contracts.v1",
@@ -88,7 +88,7 @@ def setup(request, token):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_add(request):
     form = ProgramForm(request.POST or None, user=request.user)
 
@@ -115,9 +115,15 @@ def program_add(request):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_edit(request, program_pk):
     instance = Program.objects.get(pk=program_pk)
+
+    if not instance.user_can_manage(request.user):
+        messages_plus.error(
+            request, "You do not have permission to manage this program."
+        )
+        return redirect("buybackprogram:program_special_taxes", program_pk=instance.id)
 
     if request.method == "POST":
         form = ProgramForm(request.POST, user=request.user)
@@ -164,7 +170,7 @@ def program_edit(request, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def location_add(request):
     locations = Location.objects.all()
 
@@ -216,11 +222,13 @@ def location_add(request):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def location_remove(request, location_pk):
     location = Location.objects.get(pk=location_pk)
 
-    if location.owner.user == request.user:
+    if location.owner.user == request.user or request.user.has_perm(
+        "buybackprogram.manage_all_programs"
+    ):
         location.delete()
 
         messages_plus.warning(
@@ -251,31 +259,22 @@ def location_remove(request, location_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_remove(request, program_pk):
     program = Program.objects.get(pk=program_pk)
 
-    if program.owner.user == request.user:
+    if program.user_can_manage(request.user):
         program.delete()
-
         messages_plus.warning(
             request,
             format_html(
                 gettext_lazy("Deleted program %(name)s")
-                % {
-                    "name": format_html("<strong>{}</strong>", program.name),
-                }
+                % {"name": format_html("<strong>{}</strong>", program.name)}
             ),
         )
-
     else:
         messages_plus.error(
             request,
-            format_html(
-                gettext_lazy(
-                    "You do not own this program and thus you can't delete it."
-                )
-            ),
+            "You do not have permission to delete this program.",
         )
-
     return redirect("buybackprogram:index")

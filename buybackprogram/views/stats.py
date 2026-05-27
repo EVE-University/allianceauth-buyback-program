@@ -3,7 +3,11 @@ import os
 from datetime import datetime
 
 from django.conf import settings
-from django.contrib.auth.decorators import login_required, permission_required
+from django.contrib.auth.decorators import (
+    login_required,
+    permission_required,
+    user_passes_test,
+)
 from django.db.models import Q
 from django.shortcuts import render
 from django.utils import timezone
@@ -19,7 +23,7 @@ from buybackprogram.notes import (
     note_quantity_missing_from_contract,
     note_quantity_missing_from_tracking,
 )
-from buybackprogram.utils import messages_plus
+from buybackprogram.utils import can_manage_program_test, messages_plus
 
 from ..models import (
     Contract,
@@ -152,7 +156,7 @@ def leaderboard(request, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_performance(request, program_pk):
     static_path = os.path.join(settings.STATIC_ROOT, "buybackprogram/performance_data")
     filename = f"program_performance_{program_pk}.json"
@@ -176,7 +180,7 @@ def program_performance(request, program_pk):
 
 
 @login_required
-@permission_required("buybackprogram.manage_programs")
+@user_passes_test(can_manage_program_test)
 def program_stats(request):
     # List for valid contracts to be displayed
     valid_contracts = []

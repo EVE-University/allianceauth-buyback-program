@@ -144,3 +144,10 @@ def get_site_url():  # regex sso url
         url = m.groups()[0]  # first match
 
     return url
+
+
+def can_manage_program_test(user):
+    # This allows the user if they have EITHER permission
+    return user.has_perm("buybackprogram.manage_programs") or user.has_perm(
+        "buybackprogram.manage_all_programs"
+    )
