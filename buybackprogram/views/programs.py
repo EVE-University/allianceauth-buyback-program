@@ -177,18 +177,27 @@ def location_add(request):
     if request.method != "POST":
         form = LocationForm(user=request.user)
     else:
-        form = LocationForm(
-            request.POST, value=int(request.POST["eve_solar_system"]), user=request.user
+        # Safely get the ID, defaulting to None if it's empty
+        raw_solar_system = request.POST.get("eve_solar_system")
+        solar_system_id = (
+            int(raw_solar_system)
+            if raw_solar_system and raw_solar_system.isdigit()
+            else None
         )
 
+        # Now pass the clean integer or None to the form
+        form = LocationForm(request.POST, value=solar_system_id, user=request.user)
+
         if form.is_valid():
+            # Use the data from the form
             eve_solar_system = form.cleaned_data["eve_solar_system"]
             name = form.cleaned_data["name"]
             structure_id = form.cleaned_data["structure_id"] or None
 
             owner = Owner.objects.filter(user=request.user).first()
 
-            created = Location.objects.update_or_create(
+            # update_or_create can handle eve_solar_system=None if your model allows it
+            location_obj, created = Location.objects.update_or_create(
                 eve_solar_system=eve_solar_system,
                 name=name,
                 structure_id=structure_id,
@@ -202,12 +211,14 @@ def location_add(request):
             )
 
             if created:
+                # Use a safe string for the message
+                system_name = eve_solar_system.name if eve_solar_system else "None"
                 messages_plus.success(
                     request,
                     format_html(
                         "Added location for <strong>{}</strong> in system <strong>{}</strong>",
                         name,
-                        eve_solar_system,
+                        system_name,
                     ),
                 )
 

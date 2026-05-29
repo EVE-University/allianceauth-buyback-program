@@ -40,6 +40,7 @@ Section Order:
 - Added option to set static prices for items, closes #81
 - Added direct contract link to discord messages, closes #83
 - Added permission to manage all programs, closes #88
+- Added ability to create programs without a soler system, allowing users to use custom labels such as Forge: All stations, closes #92
 
 ### Changed
 - Minimum eveuniverse version set to 2.0.0

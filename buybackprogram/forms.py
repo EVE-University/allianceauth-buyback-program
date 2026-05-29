@@ -115,13 +115,14 @@ class ProgramMarketGroupForm(forms.Form):
 class LocationForm(forms.Form):
     eve_solar_system = forms.ModelChoiceField(
         queryset=EveSolarSystem.objects.none(),
+        required=False,
         label="Solar system",
         help_text="Select solar system name. Start typing and we will give you suggestions.",
         empty_label=None,
     )
     name = forms.CharField(
-        label="Structure/station name",
-        help_text="A name or identification tag of the structure where the items should be contracted at. Does not need to match ingame name.",
+        label="Location Name",
+        help_text="Station/structure name of location flag. This does not have to match ingame name. May also be a custom name such as Region: Forge if you want to accept at all locations within Forge.",
         max_length=32,
     )
 

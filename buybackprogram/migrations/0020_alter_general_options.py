@@ -4,14 +4,33 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0019_staticitemprice'),
+        ("buybackprogram", "0019_staticitemprice"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='general',
-            options={'default_permissions': (), 'managed': False, 'permissions': (('basic_access', 'Can access this app and see own statics.'), ('manage_programs', 'Can manage own buyback programs and see own program statics.'), ('see_leaderboard', 'Can see leaderboards for all available programs.'), ('see_performance', 'Can see performance for all available programs.'), ('see_all_statics', 'Can see all program statics.'), ('manage_all_programs', 'Can manage ALL buyback programs'))},
+            name="general",
+            options={
+                "default_permissions": (),
+                "managed": False,
+                "permissions": (
+                    ("basic_access", "Can access this app and see own statics."),
+                    (
+                        "manage_programs",
+                        "Can manage own buyback programs and see own program statics.",
+                    ),
+                    (
+                        "see_leaderboard",
+                        "Can see leaderboards for all available programs.",
+                    ),
+                    (
+                        "see_performance",
+                        "Can see performance for all available programs.",
+                    ),
+                    ("see_all_statics", "Can see all program statics."),
+                    ("manage_all_programs", "Can manage ALL buyback programs"),
+                ),
+            },
         ),
     ]

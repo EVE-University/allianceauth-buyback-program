@@ -1142,17 +1142,16 @@ class Location(models.Model):
     )
 
     def __str__(self):
-        return (
-            self.eve_solar_system.name
-            + " | "
-            + self.name
-            + ", ID: "
-            + str(self.structure_id)
-        )
+        system_name = self.eve_solar_system.name if self.eve_solar_system else "CUSTOM"
+        return system_name + " | " + self.name + ", ID: " + str(self.structure_id)
 
     @property
     def location_display_name(self):
-        return self.eve_solar_system.name + ": " + self.name
+        # Check if eve_solar_system exists before accessing .name
+        if self.eve_solar_system:
+            return f"{self.eve_solar_system.name}: {self.name}"
+        else:
+            return f"{self.name}"
 
 
 class Program(models.Model):
