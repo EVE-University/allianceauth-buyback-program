@@ -14,6 +14,7 @@ from allianceauth.services.hooks import get_extension_logger
 
 from buybackprogram.forms import LocationForm, ProgramForm
 from buybackprogram.models import Location, Owner, Program
+from buybackprogram.tasks import update_contracts_for_owner
 from buybackprogram.utils import can_manage_program_test, messages_plus
 
 logger = get_extension_logger(__name__)
@@ -309,3 +310,28 @@ def program_remove(request, program_pk):
             "You do not have permission to delete this program.",
         )
     return redirect("buybackprogram:index")
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def manual_contract_sync(request):
+    """Triggers the Celery task to fetch contracts for the logged-in manager."""
+    owners = Owner.objects.filter(user=request.user)
+
+    if not owners.exists():
+        messages_plus.error(request, "No manager profiles found.")
+        return redirect("buybackprogram:program_stats")
+
+    count = 0
+    for owner in owners:
+        # Pass the kwarg explicitly to match your tasks.py definition
+        update_contracts_for_owner.delay(owner_pk=owner.pk)
+        count += 1
+
+    messages_plus.success(
+        request,
+        f"Contract sync started in the background for {count} manager(s). "
+        "The outstanding contracts list will update shortly.",
+    )
+
+    return redirect("buybackprogram:program_stats")

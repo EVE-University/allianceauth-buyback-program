@@ -10,6 +10,7 @@ from django.conf import settings
 from django.db import Error
 from django.utils import timezone
 from esi.errors import TokenError
+from esi.models import Token
 from eveuniverse.models import EveMarketPrice
 
 from allianceauth.services.hooks import get_extension_logger
@@ -234,25 +235,49 @@ def update_all_prices():
 
 
 @shared_task(
-    **{
-        **TASK_ESI_KWARGS,
-        **{
-            "base": QueueOnce,
-            "once": {"keys": ["owner_pk"], "graceful": True},
-            "max_retries": None,
-        },
-    }
+    name="buybackprogram.tasks.update_contracts_for_owner",
+    bind=True,
+    base=QueueOnce,
+    once={"keys": ["owner_pk"], "graceful": True},
+    max_retries=None,
+    time_limit=BUYBACKPROGRAM_TASKS_TIME_LIMIT,
+    autoretry_for=(
+        OSError,
+        HTTPBadGateway,
+        HTTPGatewayTimeout,
+        HTTPServiceUnavailable,
+    ),
+    retry_kwargs={"max_retries": 3},
+    retry_backoff=30,
 )
 def update_contracts_for_owner(self, owner_pk):
-    """fetches all contracts for owner from ESI"""
-
+    """Fetches all contracts for owner from ESI"""
     try:
-        return _get_owner(owner_pk).update_contracts_esi()
+        # Get the owner
+        owner = _get_owner(owner_pk)
+
+        # 1. Fetch the token manually
+        token_obj = Token.get_token(
+            owner.character.character.character_id,
+            scopes=[
+                "esi-contracts.read_character_contracts.v1",
+                "esi-contracts.read_corporation_contracts.v1",
+                "esi-universe.read_structures.v1",
+            ],
+        )
+
+        if not token_obj:
+            logger.error(f"No valid token found for {owner}")
+            return None
+
+        # 2. Pass the token to the model method
+        return owner.update_contracts_esi(token=token_obj)
+
     except TokenError:
-        print("Invalid token provided.")
+        logger.error("Invalid token provided.")
         return None
     except Exception as e:
-        print(f"An unexpected error occurred: {str(e)}")
+        logger.error(f"An unexpected error occurred: {str(e)}")
         return None
 
 

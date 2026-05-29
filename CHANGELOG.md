@@ -42,6 +42,7 @@ Section Order:
 - Added permission to manage all programs, closes #88
 - Added ability to create programs without a soler system, allowing users to use custom labels such as Forge: All stations, closes #92
 - Addad buyback wallet balance tracker to program statistics page, closes #99
+- Added manual contract fetch button to management menu, closes #100
 
 ### Changed
 - Minimum eveuniverse version set to 2.0.0

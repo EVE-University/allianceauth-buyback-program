@@ -212,14 +212,14 @@ class Owner(models.Model):
         logger.debug("Fetching contracts for %s" % self.character)
 
         # Get all contracts for owner
-        contracts = self._fetch_contracts()
+        contracts = self._fetch_contracts(token=token)
 
         logger.debug("Got %s character contracts" % len(contracts))
 
         logger.debug("Fetching corporation contracts for %s" % self.corporation)
 
         # Get all contracts for owner corporation
-        corporation_contracts = self._fetch_corporation_contracts()
+        corporation_contracts = self._fetch_corporation_contracts(token=token)
 
         logger.debug("Got %s corporation contracts" % len(corporation_contracts))
 
@@ -319,7 +319,7 @@ class Owner(models.Model):
 
             # Get location name for contract
             contract_location_name = self._get_location_name(
-                contract["start_location_id"]
+                token, contract["start_location_id"]
             )
 
             logger.debug("Got contract location name: %s" % contract_location_name)
@@ -660,9 +660,8 @@ class Owner(models.Model):
 
             # Get location name for contract
             contract_location_name = self._get_location_name(
-                contract["start_location_id"]
+                token, contract["start_location_id"]
             )
-
             logger.debug("Got contract location name: %s" % contract_location_name)
 
             # Create or update the found contract
@@ -813,7 +812,6 @@ class Owner(models.Model):
                     % obj.contract_id
                 )
 
-    @fetch_token_for_owner(["esi-universe.read_structures.v1"])
     def _get_location_name(self, token, structid) -> str:
         logger.debug(f"Starting location name fetch for ID: {structid}")
 
@@ -883,7 +881,6 @@ class Owner(models.Model):
 
             return "Unknown"
 
-    @fetch_token_for_owner(["esi-contracts.read_character_contracts.v1"])
     def _fetch_contracts(self, token) -> list:
         character_id = self.character.character.character_id
         contracts = []
@@ -917,7 +914,6 @@ class Owner(models.Model):
 
         return contracts
 
-    @fetch_token_for_owner(["esi-contracts.read_corporation_contracts.v1"])
     def _fetch_corporation_contracts(self, token) -> list:
         corporation_id = self.character.character.corporation_id
         contracts = []

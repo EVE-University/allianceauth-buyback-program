@@ -16,6 +16,7 @@ urlpatterns = [
         programs.location_remove,
         name="location_remove",
     ),
+    path("stats/sync/", programs.manual_contract_sync, name="manual_contract_sync"),
     path(
         "program/<int:program_pk>/leaderboard",
         stats.leaderboard,
