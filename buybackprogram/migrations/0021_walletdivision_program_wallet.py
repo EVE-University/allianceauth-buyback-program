@@ -5,30 +5,53 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0020_alter_general_options'),
+        ("buybackprogram", "0020_alter_general_options"),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='WalletDivision',
+            name="WalletDivision",
             fields=[
-                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('division_id', models.IntegerField()),
-                ('name', models.CharField(max_length=128)),
-                ('balance', models.DecimalField(decimal_places=2, default=0.0, max_digits=20)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('owner', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='wallets', to='buybackprogram.owner')),
+                (
+                    "id",
+                    models.AutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("division_id", models.IntegerField()),
+                ("name", models.CharField(max_length=128)),
+                (
+                    "balance",
+                    models.DecimalField(decimal_places=2, default=0.0, max_digits=20),
+                ),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "owner",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="wallets",
+                        to="buybackprogram.owner",
+                    ),
+                ),
             ],
             options={
-                'default_permissions': (),
-                'unique_together': {('owner', 'division_id')},
+                "default_permissions": (),
+                "unique_together": {("owner", "division_id")},
             },
         ),
         migrations.AddField(
-            model_name='program',
-            name='wallet',
-            field=models.ForeignKey(blank=True, help_text='The wallet division used to fund this buyback program.', null=True, on_delete=django.db.models.deletion.SET_NULL, to='buybackprogram.walletdivision'),
+            model_name="program",
+            name="wallet",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="The wallet division used to fund this buyback program.",
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                to="buybackprogram.walletdivision",
+            ),
         ),
     ]
