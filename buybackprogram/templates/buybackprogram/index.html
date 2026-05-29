@@ -33,9 +33,44 @@
                 <td>{{ program.name }} </td>
 
                 <td>
-                {% for location in program.location.all %}
-                    <div>{{location.location_display_name}}</div>
-                {% endfor %}
+                {% if program.location.all.count <= show_location_count %}
+                    <!-- Less than or equal to threshold: Show normally -->
+                    {% for location in program.location.all %}
+                        <div><span class="badge bg-secondary mb-1">{{ location.location_display_name }}</span></div>
+                    {% endfor %}
+                {% else %}
+                    <!-- Over threshold: Show a button that triggers a Modal -->
+                    <button type="button" class="btn btn-sm btn-info" data-bs-toggle="modal" data-bs-target="#locationModal{{ program.id }}">
+                        <i class="fas fa-map-marker-alt"></i> View All {{ program.location.all.count }} Locations
+                    </button>
+
+                    <!-- Bootstrap 5 Modal for this specific program -->
+                    <div class="modal fade" id="locationModal{{ program.id }}" tabindex="-1" aria-labelledby="locationModalLabel{{ program.id }}" aria-hidden="true">
+                        <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable text-start">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="locationModalLabel{{ program.id }}">
+                                        Accepted Locations: {{ program.name }}
+                                    </h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body p-0">
+                                    <!-- Display locations as a clean list inside the popup -->
+                                    <ul class="list-group list-group-flush">
+                                        {% for location in program.location.all %}
+                                            <li class="list-group-item">
+                                                <i class="fas fa-building text-muted me-2"></i> {{ location.location_display_name }}
+                                            </li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
                 </td>
 
                 <td>{{ program.tax }} %</td>

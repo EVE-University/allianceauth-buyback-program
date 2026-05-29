@@ -43,6 +43,7 @@ Section Order:
 - Added ability to create programs without a soler system, allowing users to use custom labels such as Forge: All stations, closes #92
 - Addad buyback wallet balance tracker to program statistics page, closes #99
 - Added manual contract fetch button to management menu, closes #100
+- Added BUYBACKPROGRAM_SHOW_LOCATION_COUNT option, that will determine how many locations we show on the index page before grouping them behind a pop up window (defaults 4), closes #101
 
 ### Changed
 - Minimum eveuniverse version set to 2.0.0

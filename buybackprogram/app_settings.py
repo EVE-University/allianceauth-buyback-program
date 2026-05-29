@@ -58,6 +58,10 @@ BUYBACKPROGRAM_PRICE_JANICE_API_KEY = clean_setting(
     "BUYBACKPROGRAM_PRICE_JANICE_API_KEY", ""
 )
 
+BUYBACKPROGRAM_SHOW_LOCATION_COUNT = clean_setting(
+    "BUYBACKPROGRAM_SHOW_LOCATION_COUNT", 4
+)
+
 
 def allianceauth_discordbot_active():
     """

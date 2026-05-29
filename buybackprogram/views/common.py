@@ -12,6 +12,7 @@ from eveuniverse.models import EveMarketGroup, EveSolarSystem, EveType
 
 from allianceauth.services.hooks import get_extension_logger
 
+from buybackprogram.app_settings import BUYBACKPROGRAM_SHOW_LOCATION_COUNT
 from buybackprogram.forms import UserSettingsForm
 from buybackprogram.models import Faq, Program, UserSettings
 from buybackprogram.utils import can_manage_program_test, messages_plus
@@ -55,7 +56,10 @@ def index(request):
         .distinct()
     )
 
-    context = {"programs": program}
+    context = {
+        "programs": program,
+        "show_location_count": BUYBACKPROGRAM_SHOW_LOCATION_COUNT,
+    }
 
     return render(request, "buybackprogram/index.html", context)
 
