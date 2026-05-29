@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy
 from esi.decorators import token_required
+from esi.errors import TokenError
 
 from allianceauth.authentication.models import CharacterOwnership
 from allianceauth.eveonline.models import EveCharacter, EveCorporationInfo
@@ -25,6 +26,8 @@ logger = get_extension_logger(__name__)
         "esi-contracts.read_character_contracts.v1",
         "esi-contracts.read_corporation_contracts.v1",
         "esi-universe.read_structures.v1",
+        "esi-wallet.read_corporation_wallets.v1",
+        "esi-corporations.read_divisions.v1",
     ]
 )
 def setup(request, token):
@@ -91,6 +94,23 @@ def setup(request, token):
 @user_passes_test(can_manage_program_test)
 def program_add(request):
     form = ProgramForm(request.POST or None, user=request.user)
+
+    # Smart Sync: Ensure all of the user's corporations have wallets loaded
+    owners = Owner.objects.filter(user=request.user)
+    for owner in owners:
+        # Check if this specific owner has any cached wallets
+        if not owner.wallets.exists():
+            try:
+                # Force an immediate ESI sync before loading the form
+                owner.update_wallets_esi()
+            except TokenError:
+                # The user lacks scopes or permissions. Safely ignore it so the page still loads.
+                pass
+            except Exception as e:
+                # Catch any network errors
+                logger.error(
+                    f"Unexpected error during wallet smart sync for {owner}: {e}"
+                )
 
     if request.POST and form.is_valid():
         form = ProgramForm(request.POST, user=request.user)

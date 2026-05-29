@@ -15,7 +15,7 @@
         </a>
     </li>
 
-    {% if perms.buybackprogram.manage_programs %}
+    {% if perms.buybackprogram.manage_programs or perms.buybackprogram.manage_all_programs %}
         <li class="nav-item">
             <a href="{% url 'buybackprogram:program_stats' %}" class="nav-link py-0">
                 <span class="btn btn-secondary">{% trans "My Program Statistics" %}</span>
@@ -23,7 +23,7 @@
         </li>
     {% endif %}
 
-    {% if perms.buybackprogram.see_all_statics %}
+    {% if perms.buybackprogram.see_all_statics or perms.buybackprogram.manage_all_programs %}
         <li class="nav-item">
             <a href="{% url 'buybackprogram:program_stats_all' %}" class="nav-link py-0">
                 <span class="btn btn-secondary">{% trans "All Program Statistics" %}</span>

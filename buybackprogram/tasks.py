@@ -536,3 +536,26 @@ def update_program_performance():
             os.makedirs(static_path)
         with open(file_path, "w") as file:
             json.dump(data, file)
+
+
+@shared_task(name="buybackprogram.update_all_wallets")
+def update_all_wallets_task():
+    """Background task to sync wallet names and balances for all active programs."""
+    owners = Owner.objects.all()
+
+    for owner in owners:
+        try:
+            # Attempt to fetch and update wallets
+            owner.update_wallets_esi()
+
+        except TokenError:
+            # Log a warning but DO NOT crash the task
+            logger.warning(
+                f"Skipping wallet sync for {owner}: Missing token or required scopes. "
+                "Manager needs to re-authenticate."
+            )
+        except Exception as e:
+            # Catch any other unexpected network/ESI errors so the loop continues
+            logger.error(f"Unexpected error syncing wallets for {owner}: {e}")
+
+    logger.info("Completed wallet sync task.")

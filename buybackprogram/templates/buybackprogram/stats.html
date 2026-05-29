@@ -11,7 +11,13 @@
             {% include "buybackprogram/partials/stats/summary.html" %}
         </div>
     </div>
-
+    {% if funded_programs %}
+        <div class="card" style="margin-top:10px">
+            <div class="card-header">{% trans "Corporate Funding Wallets" %}</div>
+            <div class="card-body p-0"> {% include "buybackprogram/partials/stats/tabs/wallet_overview.html" %}
+            </div>
+        </div>
+    {% endif %}
     {% if values.untracked_count > 0 %}
         <div class="card" style="margin-top:10px">
             <div class="card-header">{% trans "Notes" %}</div>
@@ -20,7 +26,6 @@
             </div>
         </div>
     {% endif %}
-
     <div class="card" style="margin-top:10px">
         <div class="card-header">{% trans "Contracts" %}</div>
         <div class="card-body">

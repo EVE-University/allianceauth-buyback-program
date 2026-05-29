@@ -94,6 +94,8 @@ Update the Eve Online API app used for authentication in your AA installation to
 - `esi-contracts.read_character_contracts.v1`
 - `esi-contracts.read_corporation_contracts.v1`
 - `esi-universe.read_structures.v1`
+- `esi-wallet.read_corporation_wallets.v1`
+- `esi-corporations.read_divisions.v1`
 
 ### Step 4 - Data Preload
 
@@ -140,6 +142,12 @@ CELERYBEAT_SCHEDULE['buybackprogram_update_all_contracts'] = {
 CELERYBEAT_SCHEDULE['buybackprogram_update_program_performance'] = {
     'task': 'buybackprogram.tasks.update_program_performance',
     'schedule': crontab(minute=0, hour='0'),
+}
+
+# Buybackprogram wallet sync, updates wallet balances and names every hour
+CELERYBEAT_SCHEDULE['buybackprogram_update_all_wallets'] = {
+    'task': 'buybackprogram.update_all_wallets',
+    'schedule': crontab(minute=0),
 }
 ```
 

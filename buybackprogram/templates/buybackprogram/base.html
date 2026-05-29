@@ -15,7 +15,7 @@
     {% translate "Buyback Program" %}
 {% endblock %}
 
-{% if perms.buybackprogram.manage_programs %}
+{% if perms.buybackprogram.manage_programs or perms.buybackprogram.manage_all_programs %}
     {% block header_nav_collapse_right %}
         {% include "buybackprogram/partials/base/menu-management.html" %}
     {% endblock %}

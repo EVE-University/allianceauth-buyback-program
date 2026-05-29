@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import Error, models
 from django.utils.translation import gettext as _
-from esi.errors import TokenExpiredError, TokenInvalidError
+from esi.errors import TokenError, TokenExpiredError, TokenInvalidError
 from esi.models import Token
 from esi.openapi_clients import ESIClientProvider
 from eveuniverse.models import EveEntity, EveSolarSystem, EveType
@@ -43,6 +43,8 @@ esi = ESIClientProvider(
         "GetUniverseStructuresStructureId",
         "GetCharactersCharacterIdContractsContractIdItems",
         "GetCorporationsCorporationIdContractsContractIdItems",
+        "GetCorporationsCorporationIdWallets",
+        "GetCorporationsCorporationIdDivisions",
     ],
 )
 
@@ -81,12 +83,16 @@ class Owner(models.Model):
     ERROR_NONE = 0
     ERROR_TOKEN_INVALID = 1
     ERROR_TOKEN_EXPIRED = 2
+    ERROR_NO_CHARACTER = 3
+    ERROR_INSUFFICIENT_PERMISSIONS = 4
     ERROR_ESI_UNAVAILABLE = 5
 
     ERRORS_LIST = [
         (ERROR_NONE, "No error"),
         (ERROR_TOKEN_INVALID, "Invalid token"),
         (ERROR_TOKEN_EXPIRED, "Expired token"),
+        (ERROR_NO_CHARACTER, "No character configured"),
+        (ERROR_INSUFFICIENT_PERMISSIONS, "Insufficient permissions"),
         (ERROR_ESI_UNAVAILABLE, "ESI API is currently unavailable"),
     ]
 
@@ -117,8 +123,91 @@ class Owner(models.Model):
             "esi-contracts.read_character_contracts.v1",
             "esi-contracts.read_corporation_contracts.v1",
             "esi-universe.read_structures.v1",
+            "esi-wallet.read_corporation_wallets.v1",
         ]
     )
+    @fetch_token_for_owner(["esi-wallet.read_corporation_wallets.v1"])
+    def update_wallets_esi(self, *args, **kwargs):
+        """Fetches wallet names and balances from ESI and updates the cache."""
+
+        token = kwargs.get("token")
+        if not token:
+            for arg in args:
+                if hasattr(arg, "valid_access_token"):
+                    token = arg
+                    break
+
+        if not token:
+            logger.error(
+                f"Failed to find ESI Token in arguments for {self.corporation}"
+            )
+            return
+
+        logger.debug(f"Updating wallets for {self.corporation}")
+
+        try:
+            names_dict = {}
+
+            # 1. Fetch Custom Names (Graceful fallback if scope is missing)
+            try:
+                divisions_res = (
+                    esi.client.Corporation.GetCorporationsCorporationIdDivisions(
+                        corporation_id=self.corporation.corporation_id, token=token
+                    ).results()
+                )
+
+                # Handle both object and dict formats returned from ESI
+                try:
+                    wallets = divisions_res.wallet
+                except AttributeError:
+                    wallets = divisions_res.get("wallet", [])
+
+                for w in wallets:
+                    try:
+                        div = w.division
+                        name = w.name
+                    except AttributeError:
+                        div = w["division"]
+                        name = w["name"]
+                    names_dict[div] = name
+
+            except Exception as e:
+                # Catch 403 Forbidden (missing scope) and fallback to default names
+                logger.debug(
+                    f"Skipping custom wallet names for {self.corporation} (likely missing read_divisions scope): {e}"
+                )
+
+            # 2. Fetch Balances
+            balances_res = esi.client.Wallet.GetCorporationsCorporationIdWallets(
+                corporation_id=self.corporation.corporation_id, token=token
+            ).results()
+
+            # 3. Update Database Cache
+            for wallet in balances_res:
+                try:
+                    div = wallet.division
+                    bal = wallet.balance
+                except AttributeError:
+                    div = wallet["division"]
+                    bal = wallet["balance"]
+
+                # Use default EVE name if custom fetch failed
+                default_name = "Master Wallet" if div == 1 else f"Division {div}"
+                name = names_dict.get(div, default_name)
+
+                WalletDivision.objects.update_or_create(
+                    owner=self, division_id=div, defaults={"name": name, "balance": bal}
+                )
+            logger.debug(f"Successfully updated wallets for {self.corporation}")
+
+        except TokenError:
+            logger.warning(
+                f"Skipping wallet sync for {self.corporation}: Missing token or required scopes. "
+                "Manager needs to re-authenticate."
+            )
+        except Exception as e:
+            logger.error(f"Failed to update wallets for {self.corporation}: {e}")
+
     def update_contracts_esi(self, token):
         logger.debug("Fetching contracts for %s" % self.character)
 
@@ -1066,7 +1155,10 @@ class Owner(models.Model):
             error = self.ERROR_NO_CHARACTER
 
         # abort if character does not have sufficient permissions
-        elif not self.character.user.has_perm("buybackprogram.manage_programs"):
+        elif not (
+            self.character.user.has_perm("buybackprogram.manage_programs")
+            or self.character.user.has_perm("buybackprogram.manage_all_programs")
+        ):
             logger.error(
                 "%s: This character does not have sufficient permission to sync contracts",
                 self,
@@ -1152,6 +1244,24 @@ class Location(models.Model):
             return f"{self.eve_solar_system.name}: {self.name}"
         else:
             return f"{self.name}"
+
+
+class WalletDivision(models.Model):
+    """Cache for Wallet Division names and balances."""
+
+    owner = models.ForeignKey(Owner, on_delete=models.CASCADE, related_name="wallets")
+    division_id = models.IntegerField()
+    name = models.CharField(max_length=128)
+    balance = models.DecimalField(max_digits=20, decimal_places=2, default=0.0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = (("owner", "division_id"),)
+        default_permissions = ()
+
+    def __str__(self):
+        # Displays like "Ore Buyback Wallet (1,234,567.89 ISK)"
+        return f"{self.name} ({self.balance:,.2f} ISK)"
 
 
 class Program(models.Model):
@@ -1346,6 +1456,14 @@ class Program(models.Model):
         null=True,
         blank=True,
         help_text="Discord webhook to send contract notifications to.",
+    )
+
+    wallet = models.ForeignKey(
+        WalletDivision,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text="The wallet division used to fund this buyback program.",
     )
 
     class Meta:

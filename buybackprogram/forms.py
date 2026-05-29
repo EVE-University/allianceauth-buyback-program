@@ -3,7 +3,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils.translation import gettext as _
 from eveuniverse.models import EveMarketGroup, EveSolarSystem, EveType
 
-from buybackprogram.models import Location, Owner, Program, UserSettings
+from buybackprogram.models import Location, Owner, Program, UserSettings, WalletDivision
 
 
 class ProgramForm(forms.ModelForm):
@@ -15,6 +15,7 @@ class ProgramForm(forms.ModelForm):
             "price_dencity_modifier": "Price density modifier",
             "price_dencity_treshold": "Price density threshold",
             "price_dencity_tax": "Price density tax",
+            "wallet": "Funding Wallet",
         }
 
     def __init__(self, *args, **kwargs):
@@ -25,6 +26,10 @@ class ProgramForm(forms.ModelForm):
         self.fields["location"].queryset = Location.objects.filter(
             owner__user=self.user
         )
+        if "wallet" in self.fields:
+            self.fields["wallet"].queryset = WalletDivision.objects.filter(
+                owner__user=self.user
+            )
 
 
 class ProgramItemForm(forms.Form):

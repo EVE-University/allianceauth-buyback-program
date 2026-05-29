@@ -23,7 +23,11 @@ from buybackprogram.notes import (
     note_quantity_missing_from_contract,
     note_quantity_missing_from_tracking,
 )
-from buybackprogram.utils import can_manage_program_test, messages_plus
+from buybackprogram.utils import (
+    can_manage_program_test,
+    can_see_all_stats_test,
+    messages_plus,
+)
 
 from ..models import (
     Contract,
@@ -265,6 +269,15 @@ def program_stats(request):
             contract.assignee_name = EveEntity.objects.resolve_name(
                 contract.assignee_id
             )
+    # Fetch programs that have a linked wallet
+    funded_programs = (
+        Program.objects.filter(
+            owner__user=request.user,
+            wallet__isnull=False,  # <--- This ensures we ONLY get active wallets
+        )
+        .select_related("wallet")
+        .order_by("wallet__division_id", "name")
+    )
 
     context = {
         "contracts": valid_contracts,
@@ -272,13 +285,14 @@ def program_stats(request):
         "values": values,
         "mine": True,
         "BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS": BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS,
+        "funded_programs": funded_programs,
     }
 
     return render(request, "buybackprogram/stats.html", context)
 
 
 @login_required
-@permission_required("buybackprogram.see_all_statics")
+@user_passes_test(can_see_all_stats_test)
 def program_stats_all(request):
     # List for valid contracts to be displayed
     valid_contracts = []
@@ -350,12 +364,20 @@ def program_stats_all(request):
                 contract.assignee_id
             )
 
+    # Global view - fetch all programs with a linked wallet
+    funded_programs = (
+        Program.objects.filter(wallet__isnull=False)
+        .select_related("wallet")
+        .order_by("wallet__division_id", "name")
+    )
+
     context = {
         "contracts": valid_contracts,
         "untracked_contracts": untracked_contracts,
         "values": values,
         "mine": True,
         "BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS": BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS,
+        "funded_programs": funded_programs,
     }
 
     return render(request, "buybackprogram/stats.html", context)
