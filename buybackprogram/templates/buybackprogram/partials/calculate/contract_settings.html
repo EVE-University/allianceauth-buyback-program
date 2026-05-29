@@ -20,7 +20,7 @@
             <tr>
                 <th>{% trans "I will receive:" %}</th>
                 {% if contract_price_data.contract_net_total >= 0%}
-                    <td data-type="copy_value">{{ contract_price_data.contract_net_total|custom_number_format:2 }}</td>
+                    <td data-type="copy_value">{{ contract_price_data.contract_net_total|custom_number_format:2 }} ISK</td>
                     <td><button data-type="copy"><i class="fa-solid fa-copy"></i></button></td>
                 {% else %}
                     <td>0 ISK <i><s>{{ contract_price_data.contract_net_total|custom_number_format:2 }} ISK</s></i><td>

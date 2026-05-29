@@ -47,6 +47,7 @@ Section Order:
 - Changed django-bootstrap-form to django-bootstrap5
 ### Fixed
 - Added Rampancy Data Dump to red loot NPC price list, closes #111
+- Added missing ISK mark, fixes #94
 
 ## [2.3.4] - 2026-04-03
 
