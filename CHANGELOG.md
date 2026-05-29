@@ -48,6 +48,7 @@ Section Order:
 ### Fixed
 - Added Rampancy Data Dump to red loot NPC price list, closes #111
 - Added missing ISK mark, fixes #94
+- Added additional notes to contract details, fixes #98
 
 ## [2.3.4] - 2026-04-03
 
