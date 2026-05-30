@@ -45,6 +45,7 @@ Section Order:
 - Added manual contract fetch button to management menu, closes #100
 - Added BUYBACKPROGRAM_SHOW_LOCATION_COUNT option, that will determine how many locations we show on the index page before grouping them behind a pop up window (defaults 4), closes #101
 - Added option to add items on watchlist, closes #102
+- Added contract volume for contract details page, closes #103
 
 ### Changed
 - Minimum eveuniverse version set to 2.0.0

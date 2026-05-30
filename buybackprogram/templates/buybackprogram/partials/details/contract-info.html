@@ -35,5 +35,9 @@
                 <th >{% trans "Asking price" %}</th>
                 <td>{{contract.price|custom_number_format:2}} ISK</td>
             </tr>
+            <tr>
+                <th >{% trans "Volume" %}</th>
+                <td>{{contract.volume|intcomma}} m³</td>
+            </tr>
         </tbody>
     </table>
