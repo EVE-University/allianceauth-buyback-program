@@ -178,4 +178,11 @@ def program_setting(program):
 
         settings.append(setting)
 
+    if program.use_reprocessed_value_for_t1:
+        setting = {
+            "icon": "fa-recycle",
+            "message": f"Uses T1 Scrap Reprocessing Value (Meta 1-4) at {program.t1_refining_rate}% yield",
+        }
+        settings.append(setting)
+
     return settings

@@ -38,6 +38,7 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
   - NPC price for NPC buy orders
   - Static prices per item
   - Manual review watchlist for items or groups
+  - Use refined rate for meta 1-4 items
 - Best price variant for ore:
   - Supports raw, compressed, refined and any combination of the 3.
   - Will calculate price by the best available pricing method
@@ -354,6 +355,17 @@ This option will determine if a list of all contract items is added into the dis
 You can send notifications about new contracts directly into the discord channel which is linked to AUTH,
 
 > :information_source: Requires the [aa-discordbot plugin](https://github.com/pvyParts/allianceauth-discordbot) or [discordproxy app](https://gitlab.com/ErikKalkoken/discordproxy) to work
+
+#### Program wallet
+This wallet information will be displayed on the tracking page allowing you to see your selected wallet balance when checking on outstanding contracts.
+
+#### Use reprocessed value for T1/Named (Meta 1-4)
+
+You can value T1 (meta 1-4 items) with refined output instead of the actual item price.
+
+#### T1 Material refining yeld
+
+Similar to ore reprocessing yield you determine the T1 (meta 1-4) item refining yield. This only applies if the `Use reprocessed value for T1/Named (Meta 1-4)` option is selected.
 
 ### Step 9 - Special Prices
 

@@ -1,3 +1,4 @@
+import math
 import statistics
 import uuid
 
@@ -296,6 +297,37 @@ def get_item_prices(item_type, name, quantity, program):
     else:
         # Existing logic for standard market prices
         item_price = get_or_create_prices(item_type.id)
+
+        if program.use_reprocessed_value_for_t1 and program.t1_refining_rate > 0:
+            if is_meta_1_to_4(item_type):
+                scrap_value = get_reprocessed_mineral_value(item_type, program)
+
+                # Only override if the item actually has a material composition yielding > 0 ISK
+                if scrap_value > 0:
+                    # CRITICAL FIX: Create a safe mock object instead of mutating the DB model
+                    item_price = type(
+                        "obj",
+                        (object,),
+                        {
+                            "buy": scrap_value,
+                            "sell": scrap_value,
+                            "updated": timezone.now(),
+                        },
+                    )
+
+                    # Look up the exact meta level for a clean UI notification
+                    meta_attr = item_type.dogma_attributes.filter(
+                        eve_dogma_attribute_id=633
+                    ).first()
+                    meta_val = int(meta_attr.value) if meta_attr else 0
+
+                    notes.append(
+                        {
+                            "icon": "fa-recycle",
+                            "color": "orange",
+                            "message": f"Valued at {program.t1_refining_rate}% scrap mineral cost (Meta {meta_val}).",
+                        }
+                    )
 
     # Check what items are allowed
     if program.allow_all_items:
@@ -1246,3 +1278,71 @@ def get_tracking_number(
         logger.error("Error creating tracking items: %s" % e)
 
     return tracking
+
+
+def is_meta_1_to_4(eve_type):
+    """
+    Checks if an item is a Ship, Module, Drone, Subsystem, or Charge AND is Meta Level 4 or lower.
+    """
+    valid_categories = ["Ship", "Module", "Charge", "Drone", "Subsystem"]
+
+    if not eve_type.eve_group or not eve_type.eve_group.eve_category:
+        return False
+
+    if eve_type.eve_group.eve_category.name not in valid_categories:
+        return False
+
+    # EVE Dogma Attribute 633 is "metaLevel"
+    meta_attr = eve_type.dogma_attributes.filter(eve_dogma_attribute_id=633).first()
+
+    # If the item has a meta level, ensure it's <= 4 (T1 / Named)
+    if meta_attr:
+        return meta_attr.value <= 4
+
+    # If an item in these categories lacks a meta attribute entirely, it's a basic T1 item
+    return True
+
+
+def get_reprocessed_mineral_value(item_type, program):
+    """
+    Calculates the ISK value of an item based on its constituent minerals and the program's T1 scrap refining rate.
+    """
+    total_value = 0
+    refining_multiplier = float(program.t1_refining_rate or 0) / 100.0
+
+    materials = EveTypeMaterial.objects.filter(eve_type=item_type).prefetch_related(
+        "material_eve_type"
+    )
+
+    portion_size = (
+        float(item_type.portion_size)
+        if item_type.portion_size and item_type.portion_size > 0
+        else 1.0
+    )
+
+    for material in materials:
+        # FIX: Added math.floor() to discard partial minerals just like the EVE client does
+        yield_quantity = math.floor(
+            (float(material.quantity) / portion_size) * refining_multiplier
+        )
+
+        # Skip calculations for dropped fractional minerals entirely
+        if yield_quantity <= 0:
+            continue
+
+        # Check static overrides first
+        mineral_price_obj = StaticItemPrice.objects.filter(
+            program=program, eve_type=material.material_eve_type
+        ).first()
+        if mineral_price_obj:
+            mineral_price = float(mineral_price_obj.price)
+        else:
+            market_price_obj = get_or_create_prices(material.material_eve_type.id)
+            if market_price_obj:
+                mineral_price = float(market_price_obj.buy)
+            else:
+                mineral_price = 0
+
+        total_value += yield_quantity * mineral_price
+
+    return total_value

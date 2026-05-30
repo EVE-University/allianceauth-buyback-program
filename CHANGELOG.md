@@ -55,6 +55,7 @@ Section Order:
 - Added Rampancy Data Dump to red loot NPC price list, closes #111
 - Added missing ISK mark, fixes #94
 - Added additional notes to contract details, fixes #98
+- Added option to price T1 (meta 1-4) items based on refined output instead of raw price, closes #63
 
 ## [2.3.4] - 2026-04-03
 

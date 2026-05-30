@@ -1453,6 +1453,20 @@ class Program(models.Model):
         validators=[MaxValueValidator(100), MinValueValidator(0)],
     )
 
+    use_reprocessed_value_for_t1 = models.BooleanField(
+        verbose_name="Use reprocessed value for T1/Named (Meta 1-4)",
+        default=False,
+        help_text="If enabled, ships, modules, and drones with a meta level of 4 or lower will be valued based on their reprocessed mineral value using the program's refining rate.",
+    )
+
+    t1_refining_rate = models.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        default=50.00,
+        verbose_name="T1 Scrap Refining Rate (%)",
+        help_text="The reprocessing efficiency used exclusively for calculating the scrap value of modules, ships, and drones.",
+    )
+
     blue_loot_npc_price = models.BooleanField(
         verbose_name="NPC price for: Sleeper Components",
         default=False,
