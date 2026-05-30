@@ -8,7 +8,7 @@ from django.db.models.functions import Concat
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.utils.html import format_html
-from eveuniverse.models import EveMarketGroup, EveSolarSystem, EveType
+from eveuniverse.models import EveGroup, EveMarketGroup, EveSolarSystem, EveType
 
 from allianceauth.services.hooks import get_extension_logger
 
@@ -82,6 +82,24 @@ def item_autocomplete(request):
     items = EveType.objects.filter(published=True).exclude(
         eve_group__eve_category__id=9
     )
+
+    q = request.GET.get("q", None)
+
+    if q is not None:
+        items = items.filter(name__icontains=q)
+
+    items = items.annotate(
+        value=F("id"),
+        text=F("name"),
+    ).values("value", "text")
+
+    return JsonResponse(list(items), safe=False)
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def group_autocomplete(request):
+    items = EveGroup.objects.all()
 
     q = request.GET.get("q", None)
 

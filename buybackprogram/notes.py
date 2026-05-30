@@ -225,3 +225,12 @@ def note_static_price_used(item_name, price):
         "message": "Using static price of %s ISK for %s" % (intcomma(price), item_name),
     }
     return note
+
+
+def note_watchlisted_item(name):
+    note = {
+        "icon": "fa-search",
+        "color": "#6f42c1",  # Bootstrap Purple
+        "message": "%s is on the watchlist and requires manual review." % name,
+    }
+    return note

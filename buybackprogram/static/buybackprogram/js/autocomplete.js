@@ -17,4 +17,10 @@ $(function () {
     },
   });
 
+  // NEW: Watchlist EVE Group autocomplete
+  $("#id_eve_group").autoComplete({
+    resolverSettings: {
+      url: "/buybackprogram/group_autocomplete/",
+    },
+  });
 });

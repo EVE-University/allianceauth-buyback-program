@@ -11,6 +11,17 @@ urlpatterns = [
     path("program_add", programs.program_add, name="program_add"),
     path("location_add", programs.location_add, name="location_add"),
     path("user_settings_edit", common.user_settings_edit, name="user_settings_edit"),
+    path("group_autocomplete/", common.group_autocomplete, name="group_autocomplete"),
+    path(
+        "program/<int:program_pk>/watchlist/edit/",
+        special_taxes.program_edit_watchlist,
+        name="program_edit_watchlist",
+    ),
+    path(
+        "program/<int:program_pk>/watchlist/<int:watchlist_pk>/remove/",
+        special_taxes.remove_watchlist_item,
+        name="remove_watchlist_item",
+    ),
     path(
         "location<int:location_pk>/remove",
         programs.location_remove,

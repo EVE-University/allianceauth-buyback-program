@@ -90,6 +90,58 @@
     </table>
   </div>
 </div>
+
+<div class="card mt-4 mb-4">
+  <div class="card-header">
+    {% trans "Manual Review Watchlist" %}
+  </div>
+  <div class="card-body">
+    {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+    <a class="btn btn-sm btn-info" href="{% url 'buybackprogram:program_edit_watchlist' program_pk=program.id %}"><i class="fas fa-search"></i> {% trans "Add to Watchlist" %}</a>
+    {% endif %}
+    <p style="margin-top:5px;">{% trans "Items or market groups listed here will trigger a purple warning during appraisal, noting that the resulting contract requires manual review (e.g., Officer Modules)." %}</p>
+    <table id="watchlist_table" class="table table-striped table-hover no-footer w-100">
+      <thead>
+        <th>{% trans "Target Type" %}</th>
+        <th>{% trans "Name" %}</th>
+        {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+          <th style="text-align: center;">{% trans "Actions" %}</th>
+        {% endif %}
+      </thead>
+      <tbody>
+        {% for wl in watchlist_items %}
+          <tr>
+            <td>
+                {% if wl.item_type %}
+                    <span class="badge bg-info text-white">Specific Item</span>
+                {% else %}
+                    <span class="badge bg-warning text-white">Market Group</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if wl.item_type %}
+                    {{ wl.item_type.name }}
+                {% else %}
+                    {{ wl.eve_group.name }}
+                {% endif %}
+            </td>
+            {% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}
+              <td style="text-align: center;">
+                <a class="btn btn-danger btn-sm" href="{% url 'buybackprogram:remove_watchlist_item' watchlist_pk=wl.id program_pk=program.id %}">Delete</a>
+              </td>
+            {% endif %}
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="{% if perms.buybackprogram.manage_all_programs or perms.buybackprogram.manage_programs and program.owner.user == request.user %}3{% else %}2{% endif %}" style="text-align: center;">
+              {% trans "No items or groups are currently watchlisted." %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
 
 {% block extra_javascript %}

@@ -1,7 +1,7 @@
 from django import forms
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils.translation import gettext as _
-from eveuniverse.models import EveMarketGroup, EveSolarSystem, EveType
+from eveuniverse.models import EveGroup, EveMarketGroup, EveSolarSystem, EveType
 
 from buybackprogram.models import Location, Owner, Program, UserSettings, WalletDivision
 
@@ -189,3 +189,52 @@ class UserSettingsForm(forms.ModelForm):
 
         model = UserSettings
         fields = ["disable_notifications"]
+
+
+class AddWatchlistForm(forms.Form):
+    item_type = forms.ModelChoiceField(
+        queryset=EveType.objects.none(),
+        label="Item type",
+        help_text="Start typing to search for an item (Optional).",
+        required=False,
+        empty_label=None,
+    )
+    eve_group = forms.ModelChoiceField(
+        queryset=EveGroup.objects.none(),
+        label="EVE Group",
+        help_text="Start typing to search for an item group (Optional).",
+        required=False,
+        empty_label=None,
+    )
+
+    def __init__(self, *args, **kwargs):
+        # Extract both values safely
+        item_val = kwargs.pop("item_value", None)
+        group_val = kwargs.pop("group_value", None)
+
+        super(AddWatchlistForm, self).__init__(*args, **kwargs)
+
+        # Populate the querysets if a POST request sent data
+        if item_val is not None:
+            self.fields["item_type"].queryset = EveType.objects.filter(
+                pk=item_val, published=True
+            )
+
+        if group_val is not None:
+            self.fields["eve_group"].queryset = EveGroup.objects.filter(pk=group_val)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        item_type = cleaned_data.get("item_type")
+        eve_group = cleaned_data.get("eve_group")
+
+        if not item_type and not eve_group:
+            raise forms.ValidationError(
+                "You must specify either an Item Type or a Group."
+            )
+        if item_type and eve_group:
+            raise forms.ValidationError(
+                "Please specify either an Item Type OR a Group, not both in a single entry."
+            )
+
+        return cleaned_data

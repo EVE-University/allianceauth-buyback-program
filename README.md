@@ -37,6 +37,7 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
   - Dynamic low price density tax
   - NPC price for NPC buy orders
   - Static prices per item
+  - Manual review watchlist for items or groups
 - Best price variant for ore:
   - Supports raw, compressed, refined and any combination of the 3.
   - Will calculate price by the best available pricing method
@@ -380,6 +381,31 @@ Example:
 Market group `Minerals` is the bottom market group that includes the standard minerals. Adding this market group to the taxation will add 8 items to the taxes (Tritanium, Pyerite etc.)
 
 Market group `Standard ores` is a parent category and there are no direct items under this category. However this category has child categories such as Veldspar, Jaspet, Scordite which each includes multiple variations of the ores. Adding the `Standard ores` category will add each ore type to the special tax section.
+
+### Step 10 - Manual Review Watchlist
+
+To protect your buyback program from market manipulation or extremely low-velocity items (such as Officer Modules or rare Abyssal items), you can utilize the Manual Review Watchlist.
+
+The Watchlist allows you to flag specific items or entire EVE Market Groups. When a user pastes an inventory containing a watchlisted item into the buyback calculator, the system will automatically:
+
+1. Display a purple `fa-search` warning icon next to the item on the user's appraisal result.
+2. Flag the generated tracking object.
+3. Automatically attach a "Suspicious Contract" warning to the manager's Dashboard for that specific contract, ensuring the item is manually reviewed before the contract is accepted.
+
+#### Adding Watchlist Rules
+
+To manage your watchlist, click the **Special Taxes** button next to your program, and scroll down to the **Manual Review Watchlist** section. Click **Add to Watchlist** to create a new rule.
+
+You have two options when adding a rule:
+
+* **Item Type:** Start typing to search for a specific EVE item (e.g., "Estamel's Modified Invulnerability Field"). Only that exact item will trigger the warning.
+* **EVE Group:** Start typing to search for a broader EVE item group (e.g., "Officer Modules"). *Any* item that belongs to this group will trigger the warning.
+
+> :information_source: **Note:** You can only specify *either* an Item Type *or* an EVE Group for a single rule. You cannot fill out both fields at the same time.
+
+#### Deleting Watchlist Rules
+
+To remove an item or group from the watchlist, simply click the **Delete** button next to the rule on the Special Taxes dashboard. The change takes effect immediately for all future calculations.
 
 #### Most Common Groups
 

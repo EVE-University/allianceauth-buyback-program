@@ -30,6 +30,7 @@ from buybackprogram.models import (
     StaticItemPrice,
     Tracking,
     TrackingItem,
+    WatchlistItem,
 )
 from buybackprogram.notes import (
     note_compressed_price_used,
@@ -46,6 +47,7 @@ from buybackprogram.notes import (
     note_refined_price_used,
     note_static_price_used,
     note_unpublished_item,
+    note_watchlisted_item,
 )
 from buybackprogram.tasks import valid_janice_api_key
 
@@ -468,6 +470,21 @@ def get_item_prices(item_type, name, quantity, program):
         else:
             logger.debug("Prices: No NPC prices required/available for %s" % name)
             npc_type_prices = False
+
+        watchlist_types = WatchlistItem.objects.filter(
+            program=program, item_type__isnull=False
+        ).values_list("item_type_id", flat=True)
+        watchlist_groups = WatchlistItem.objects.filter(
+            program=program, eve_group__isnull=False
+        ).values_list("eve_group_id", flat=True)
+
+        if (
+            item_type.id in watchlist_types
+            or item_type.eve_group_id in watchlist_groups
+        ):
+            wl_note = note_watchlisted_item(name)
+            if wl_note:
+                notes.append(wl_note)  # Append directly to the notes list
 
         prices = {
             "quantity": quantity,

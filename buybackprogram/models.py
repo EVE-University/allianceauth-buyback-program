@@ -10,7 +10,7 @@ from django.utils.translation import gettext as _
 from esi.errors import TokenError, TokenExpiredError, TokenInvalidError
 from esi.models import Token
 from esi.openapi_clients import ESIClientProvider
-from eveuniverse.models import EveEntity, EveSolarSystem, EveType
+from eveuniverse.models import EveEntity, EveGroup, EveSolarSystem, EveType
 
 from allianceauth.authentication.models import CharacterOwnership, State
 
@@ -464,6 +464,8 @@ class Owner(models.Model):
                 self._set_contract_notifications(
                     tracking, obj, corporations, tracking.program
                 )
+
+                self._set_watchlist_contract_notifications(obj, tracking.program)
 
                 # Notifications for users who have the notifications enabled
 
@@ -972,6 +974,60 @@ class Owner(models.Model):
             logger.error(
                 "Error adding items for contract %s: %s" % (contract.contract_id, e)
             )
+
+    def _set_watchlist_contract_notifications(self, contract, program):
+        # List for all notes
+        notes = []
+
+        # Get all watched types and groups for this specific program
+        watchlist_types = WatchlistItem.objects.filter(
+            program=program, item_type__isnull=False
+        ).values_list("item_type_id", flat=True)
+        watchlist_groups = WatchlistItem.objects.filter(
+            program=program, eve_group__isnull=False
+        ).values_list("eve_group_id", flat=True)
+
+        if not watchlist_types and not watchlist_groups:
+            # Skip processing if this program doesn't have a watchlist
+            return
+
+        flagged_items = set()
+
+        # Check all items in the contract against the watchlist
+        for ci in ContractItem.objects.filter(contract=contract).select_related(
+            "eve_type"
+        ):
+            if (
+                ci.eve_type_id in watchlist_types
+                or ci.eve_type.eve_group_id in watchlist_groups
+            ):
+                flagged_items.add(ci.eve_type.name)
+
+        # If we found any matches, create the notification
+        if flagged_items:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-search",
+                color="purple",
+                header="Watchlisted Item",
+                message="Manual review recommended. Contains watchlisted items: %s"
+                % ", ".join(sorted(list(flagged_items))),
+            )
+            notes.append(note)
+
+        # Only execute DB call if we actually created a note
+        if notes:
+            try:
+                ContractNotification.objects.bulk_create(notes)
+                logger.debug(
+                    "Succesfully added watchlist notification for contract %s into database"
+                    % contract.contract_id
+                )
+            except Error as e:
+                logger.error(
+                    "Error adding watchlist notification for contract %s: %s"
+                    % (contract.contract_id, e)
+                )
 
     def _set_contract_notifications(self, tracking, contract, corporations, program):
         # List for all notes/notification icons for contracts
@@ -1529,6 +1585,46 @@ class ProgramItem(models.Model):
     class Meta:
         default_permissions = ()
         unique_together = ["program", "item_type"]
+
+
+class WatchlistItem(models.Model):
+    """Items or groups that require manual review when traded."""
+
+    program = models.ForeignKey(
+        Program,
+        on_delete=models.CASCADE,
+        help_text="The program this watchlist applies to",
+    )
+    item_type = models.ForeignKey(
+        EveType,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        help_text="Specific item to watch (leave blank if watching a whole group)",
+    )
+    eve_group = models.ForeignKey(
+        EveGroup,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        help_text="Entire item group to watch (e.g. 'Officer Modules')",
+    )
+
+    class Meta:
+        default_permissions = ()
+        unique_together = ["program", "item_type", "eve_group"]
+
+    def clean(self):
+        super().clean()
+        if not self.item_type and not self.eve_group:
+            raise ValidationError("You must select either an item or a group to watch.")
+        if self.item_type and self.eve_group:
+            raise ValidationError("Select either an item or a group, not both.")
+
+    def __str__(self):
+        if self.item_type:
+            return f"Item: {self.item_type.name}"
+        return f"Group: {self.eve_group.name}"
 
 
 class ItemPrices(models.Model):
