@@ -6,7 +6,10 @@ from eveuniverse.models import EveType
 
 from allianceauth.services.hooks import get_extension_logger
 
-from buybackprogram.app_settings import BUYBACKPROGRAM_PRICE_SOURCE_NAME
+from buybackprogram.app_settings import (
+    BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS,
+    BUYBACKPROGRAM_PRICE_SOURCE_NAME,
+)
 from buybackprogram.forms import CalculatorForm
 from buybackprogram.helpers import (
     get_item_buy_value,
@@ -15,7 +18,7 @@ from buybackprogram.helpers import (
     get_tracking_number,
     item_missing,
 )
-from buybackprogram.models import Program
+from buybackprogram.models import Program, ProgramItem
 from buybackprogram.utils import messages_plus
 
 logger = get_extension_logger(__name__)
@@ -65,6 +68,23 @@ def program_calculate(request, program_pk):
                     # Check if we have a match from the database for the item
                     if item_type:
                         item_category = item_type.eve_group.eve_category
+
+                        program_item = ProgramItem.objects.filter(
+                            program=program, item_type=item_type
+                        ).first()
+                        is_forbidden = (
+                            not program.allow_all_items and not program_item
+                        ) or (program_item and program_item.disallow_item)
+
+                        if is_forbidden:
+                            item_accepted = False
+                            note = {
+                                "icon": "fa-ban",
+                                "color": "red",
+                                "message": "%s is explicitly forbidden in this buyback program."
+                                % name,
+                            }
+                            notes.append(note)
 
                         # Check if item is a blueprint
                         if item_category.name == "Blueprint":
@@ -203,6 +223,26 @@ def program_calculate(request, program_pk):
                 )
 
                 logger.debug("TODO: add tasks to process plain text imputs here.")
+
+    if BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS:
+        contract_has_errors = any(
+            item["item_prices"].get("raw_prices") is False for item in buyback_data
+        )
+
+        if contract_has_errors:
+            messages_plus.error(
+                request,
+                "Calculation Failed - Prohibited or unrecognized items detected. Please remove the highlighted items and try again.",
+            )
+
+            context = {
+                "program": program,
+                "form": form,
+                "buyback_data": buyback_data,
+                "tracking_number": None,  # Force no tracking number
+                "price_source": BUYBACKPROGRAM_PRICE_SOURCE_NAME,
+            }
+            return render(request, "buybackprogram/program_calculate.html", context)
 
     # Get item values after other expenses and the total value for the contract
     contract_price_data = get_item_buy_value(buyback_data, program, form_donation)

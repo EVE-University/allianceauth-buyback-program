@@ -62,6 +62,11 @@ BUYBACKPROGRAM_SHOW_LOCATION_COUNT = clean_setting(
     "BUYBACKPROGRAM_SHOW_LOCATION_COUNT", 4
 )
 
+# Disallow the creation of tracking numbers if the pasted text contains ANY forbidden items
+BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS = clean_setting(
+    "BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS", False
+)
+
 
 def allianceauth_discordbot_active():
     """

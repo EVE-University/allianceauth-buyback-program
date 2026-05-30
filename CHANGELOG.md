@@ -46,6 +46,7 @@ Section Order:
 - Added BUYBACKPROGRAM_SHOW_LOCATION_COUNT option, that will determine how many locations we show on the index page before grouping them behind a pop up window (defaults 4), closes #101
 - Added option to add items on watchlist, closes #102
 - Added contract volume for contract details page, closes #103
+- Added option BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS which will prevent contract price calculation if there are any disallowed items in the parsed list, closes #104
 
 ### Changed
 - Minimum eveuniverse version set to 2.0.0
