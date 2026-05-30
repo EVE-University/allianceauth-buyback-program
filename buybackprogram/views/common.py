@@ -15,6 +15,7 @@ from allianceauth.services.hooks import get_extension_logger
 from buybackprogram.app_settings import BUYBACKPROGRAM_SHOW_LOCATION_COUNT
 from buybackprogram.forms import UserSettingsForm
 from buybackprogram.models import Faq, Program, UserSettings
+from buybackprogram.tasks import update_all_prices
 from buybackprogram.utils import can_manage_program_test, messages_plus
 
 logger = get_extension_logger(__name__)
@@ -207,3 +208,20 @@ def user_settings_edit(request):
     }
 
     return render(request, "buybackprogram/user_settings.html", context)
+
+
+@login_required
+@permission_required("buybackprogram.manage_programs")
+def trigger_price_update(request):
+    """Manually queues the global price update celery task."""
+
+    # .delay() tells Celery to run this in the background
+    update_all_prices.delay()
+
+    messages_plus.success(
+        request,
+        "Price update task has been successfully queued. Prices will update in the background shortly.",
+    )
+
+    # Redirect back to the page the user clicked the button from, fallback to index
+    return redirect(request.META.get("HTTP_REFERER", "buybackprogram:index"))

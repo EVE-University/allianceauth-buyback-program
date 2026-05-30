@@ -13,6 +13,9 @@ urlpatterns = [
     path("user_settings_edit", common.user_settings_edit, name="user_settings_edit"),
     path("group_autocomplete/", common.group_autocomplete, name="group_autocomplete"),
     path(
+        "update_prices/force/", common.trigger_price_update, name="trigger_price_update"
+    ),
+    path(
         "program/<int:program_pk>/watchlist/edit/",
         special_taxes.program_edit_watchlist,
         name="program_edit_watchlist",

@@ -22,3 +22,8 @@
                 <span class="btn btn-info"><i class="fas fa-sync-alt"></i> {% trans "Refresh Contracts" %}</span>
             </a>
         </li>
+        <li class="nav-item">
+            <a href="{% url 'buybackprogram:trigger_price_update' %}" class="nav-link py-0">
+                <span class="btn btn-info"><i class="fas fa-sync-alt"></i> {% trans "Force Price Update" %}</span>
+            </a>
+        </li>

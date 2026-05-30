@@ -47,7 +47,7 @@ Section Order:
 - Added option to add items on watchlist, closes #102
 - Added contract volume for contract details page, closes #103
 - Added option BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS which will prevent contract price calculation if there are any disallowed items in the parsed list, closes #104
-
+- Added manual price update button to admin menu on the front end, closes #106
 ### Changed
 - Minimum eveuniverse version set to 2.0.0
 - Changed django-bootstrap-form to django-bootstrap5
