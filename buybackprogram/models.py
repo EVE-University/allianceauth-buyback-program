@@ -1183,6 +1183,17 @@ class Owner(models.Model):
 
             notes.append(note)
 
+        if tracking.issuer_user is None:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-globe",
+                color="cornflowerblue",
+                header="Public submission",
+                message="This contract was submitted by an unauthenticated public user",
+            )
+
+            notes.append(note)
+
         try:
             ContractNotification.objects.bulk_create(notes)
 
@@ -1504,6 +1515,12 @@ class Program(models.Model):
         help_text="The state(s) that will be able to see this buyback program. If none is selected program is open for all.",
     )
 
+    is_public = models.BooleanField(
+        verbose_name="Public calculator",
+        default=False,
+        help_text="If enabled, unauthenticated users can access the price calculator for this program via a public URL.",
+    )
+
     discord_dm_notification = models.BooleanField(
         verbose_name="Discord direct messages for new contracts",
         default=False,
@@ -1731,6 +1748,8 @@ class Tracking(models.Model):
     issuer_user = models.ForeignKey(
         User,
         on_delete=models.deletion.CASCADE,
+        null=True,
+        blank=True,
         related_name="+",
     )
     value = models.DecimalField(max_digits=20, decimal_places=2, null=False)

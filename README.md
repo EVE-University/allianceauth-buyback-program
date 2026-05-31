@@ -24,6 +24,7 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
 
 ## Features
 
+- Authenticated or Public access*
 - Multiple programs with their own settings
 - Multiple owners
 - Supports corporation and character owners
@@ -366,6 +367,20 @@ You can value T1 (meta 1-4 items) with refined output instead of the actual item
 #### T1 Material refining yeld
 
 Similar to ore reprocessing yield you determine the T1 (meta 1-4) item refining yield. This only applies if the `Use reprocessed value for T1/Named (Meta 1-4)` option is selected.
+
+#### Public Program
+
+If you want to allow unauthenticated users (people without an Alliance Auth account) to view and use this buyback program, tick the **Public program** box.
+
+Public programs will be visible on the buyback index page without login and can be used to calculate prices without authentication. A tracking number is still generated for public submissions so that contracts can be linked to the calculation — the issuer will simply show as an anonymous user in the statistics page.
+
+> :warning: Public programs bypass all group and state restrictions. Any person with access to your Alliance Auth URL will be able to see and use the program. Do not use this together with group or state restrictions.
+
+> :information_source: Enabling public programs requires a one-time server configuration by your Alliance Auth administrator. Add the following to your `local.py`:
+> ```python
+> APPS_WITH_PUBLIC_VIEWS = ["buybackprogram"]
+> ```
+> Without this setting, the public view will not be accessible even if the program is marked as public.
 
 ### Step 9 - Special Prices
 

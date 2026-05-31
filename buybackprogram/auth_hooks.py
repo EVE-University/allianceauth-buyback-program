@@ -32,4 +32,12 @@ def register_menu():
 
 @hooks.register("url_hook")
 def register_urls():
-    return UrlHook(urls, "buybackprogram", r"^buybackprogram/")
+    return UrlHook(
+        urls,
+        "buybackprogram",
+        r"^buybackprogram/",
+        excluded_views=[
+            "buybackprogram.views.common.index",
+            "buybackprogram.views.calculate.program_calculate",
+        ],
+    )

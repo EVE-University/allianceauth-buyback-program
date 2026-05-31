@@ -21,44 +21,41 @@ from buybackprogram.utils import can_manage_program_test, messages_plus
 logger = get_extension_logger(__name__)
 
 
-@login_required
-@permission_required("buybackprogram.basic_access")
 def index(request):
-    user_groups = request.user.groups.all()
-
-    logger.debug("User %s has groups: %s" % (request.user, user_groups))
-
-    user_state = [request.user.profile.state]
-
-    logger.debug("User %s state is : %s" % (request.user, user_state))
-
-    try:
-        user_settings = UserSettings.objects.get(user=request.user)
-    except UserSettings.DoesNotExist:
-        # create the default settings in the DB for the current user
-        user_settings = UserSettings()
-        user_settings.user = request.user
-        user_settings.save()
-
-        # get the user settings again
-        user_settings = UserSettings.objects.get(user=request.user)
-
-    program = (
-        Program.objects.filter(
-            Q(restricted_to_group__in=request.user.groups.all())
-            | Q(restricted_to_group__isnull=True)
-            | Q(owner__user=request.user)
+    if request.user.is_authenticated:
+        logger.debug(
+            "User %s has groups: %s" % (request.user, request.user.groups.all())
         )
-        .filter(
-            Q(restricted_to_state=request.user.profile.state)
-            | Q(restricted_to_state__isnull=True)
-            | Q(owner__user=request.user)
+        logger.debug(
+            "User %s state is: %s" % (request.user, request.user.profile.state)
         )
-        .distinct()
-    )
+
+        try:
+            user_settings = UserSettings.objects.get(user=request.user)
+        except UserSettings.DoesNotExist:
+            user_settings = UserSettings()
+            user_settings.user = request.user
+            user_settings.save()
+            user_settings = UserSettings.objects.get(user=request.user)
+
+        programs = (
+            Program.objects.filter(
+                Q(restricted_to_group__in=request.user.groups.all())
+                | Q(restricted_to_group__isnull=True)
+                | Q(owner__user=request.user)
+            )
+            .filter(
+                Q(restricted_to_state=request.user.profile.state)
+                | Q(restricted_to_state__isnull=True)
+                | Q(owner__user=request.user)
+            )
+            .distinct()
+        )
+    else:
+        programs = Program.objects.filter(is_public=True)
 
     context = {
-        "programs": program,
+        "programs": programs,
         "show_location_count": BUYBACKPROGRAM_SHOW_LOCATION_COUNT,
     }
 

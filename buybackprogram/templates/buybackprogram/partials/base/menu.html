@@ -8,7 +8,7 @@
         </a>
     </li>
 
-
+{% if request.user.is_authenticated %}
     <li class="nav-item">
         <a href="{% url 'buybackprogram:my_stats' %}" class="nav-link py-0">
             <span class="btn btn-secondary">{% trans "My Statistics" %}</span>
@@ -42,3 +42,4 @@
             <span class="btn btn-success">{% trans "My Settings" %}</span>
         </a>
     </li>
+{% endif %}

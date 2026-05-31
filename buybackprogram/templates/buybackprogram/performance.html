@@ -271,7 +271,7 @@ var hscaling;
 
 	var html = "";
 	for (const [key, value] of Object.entries(data.categories)) {
-		html += '<button type="button" class="btn btn-default" onclick="render(\'' + key + '\')">' + key + '</button>';
+		html += '<button type="button" class="btn btn-secondary" onclick="render(\'' + key + '\')">' + key + '</button>';
 
 		catisk.load({columns: [data['x'], value[0]]});
 		catq.load({columns: [data['x'], value[1]]});

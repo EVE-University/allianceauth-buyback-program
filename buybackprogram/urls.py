@@ -13,6 +13,11 @@ urlpatterns = [
     path("user_settings_edit", common.user_settings_edit, name="user_settings_edit"),
     path("group_autocomplete/", common.group_autocomplete, name="group_autocomplete"),
     path(
+        "public/<int:program_pk>/calculate",
+        calculate.program_calculate_public,
+        name="program_calculate_public",
+    ),
+    path(
         "update_prices/force/", common.trigger_price_update, name="trigger_price_update"
     ),
     path(

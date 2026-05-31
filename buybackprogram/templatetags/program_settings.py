@@ -75,6 +75,11 @@ def setting_icons(option, program):
             "message": "Only users in the following states can access this program: %s"
             % ", ".join(restriction_states),
         },
+        "is_public": {
+            "icon": "fa-globe",
+            "color": False,
+            "message": "This program is publicly accessible without login.",
+        },
         "buy_value_buy": {
             "icon": "fa-arrow-down",
             "color": False,
@@ -183,6 +188,10 @@ def program_setting(program):
             "icon": "fa-recycle",
             "message": f"Uses T1 Scrap Reprocessing Value (Meta 1-4) at {program.t1_refining_rate}% yield",
         }
+        settings.append(setting)
+
+    if program.is_public:
+        setting = setting_icons("is_public", program)
         settings.append(setting)
 
     return settings
