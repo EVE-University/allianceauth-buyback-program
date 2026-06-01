@@ -1,4 +1,8 @@
+import json
+import uuid
+
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy
 from eveuniverse.models import EveType
@@ -8,16 +12,24 @@ from allianceauth.services.hooks import get_extension_logger
 from buybackprogram.app_settings import (
     BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS,
     BUYBACKPROGRAM_PRICE_SOURCE_NAME,
+    BUYBACKPROGRAM_TRACKING_PREFILL,
 )
 from buybackprogram.forms import CalculatorForm
 from buybackprogram.helpers import (
     get_item_buy_value,
     get_item_prices,
     get_item_values,
+    get_or_create_prices,
     get_tracking_number,
     item_missing,
 )
-from buybackprogram.models import Program, ProgramItem
+from buybackprogram.models import (
+    Program,
+    ProgramItem,
+    ReverseProgram,
+    ReverseTracking,
+    ReverseTrackingItem,
+)
 from buybackprogram.utils import messages_plus
 
 logger = get_extension_logger(__name__)
@@ -522,3 +534,149 @@ def program_calculate_public(request, program_pk):
     }
 
     return render(request, "buybackprogram/program_calculate.html", context)
+
+
+def reverse_program_calculate(request, program_pk):
+    program = ReverseProgram.objects.filter(pk=program_pk).first()
+
+    if program is None:
+        return redirect("buybackprogram:reverse_index")
+
+    if not program.is_public and not request.user.is_authenticated:
+        return redirect("buybackprogram:reverse_index")
+
+    # Build stock list with prices for display
+    stock = program.stock.select_related("eve_type").all()
+
+    stock_data = []
+    for item in stock:
+        prices = get_or_create_prices(item.eve_type_id)
+        if prices:
+            if program.price_type == "Buy":
+                base_price = float(prices.buy)
+            elif program.price_type == "Sell":
+                base_price = float(prices.sell)
+            else:  # Split
+                base_price = (float(prices.buy) + float(prices.sell)) / 2
+        else:
+            base_price = 0
+
+        unit_price = base_price * (1 + program.markup / 100)
+
+        stock_data.append(
+            {
+                "type_id": item.eve_type_id,
+                "name": item.eve_type.name,
+                "group": item.eve_type.eve_group.name
+                if item.eve_type.eve_group
+                else "",
+                "category": item.eve_type.eve_group.eve_category.name
+                if item.eve_type.eve_group and item.eve_type.eve_group.eve_category
+                else "",
+                "available": item.quantity,
+                "unit_price": round(unit_price, 2),
+            }
+        )
+
+    selected_items = []
+    contract_net_total = 0
+    tracking_number = None
+
+    if request.method == "POST":
+        raw = request.POST.get("selected_items", "[]")
+        try:
+            selections = json.loads(raw)
+        except json.JSONDecodeError:
+            selections = []
+
+        stock_map = {s["type_id"]: s for s in stock_data}
+
+        for sel in selections:
+            type_id = int(sel.get("type_id", 0))
+            quantity = int(sel.get("quantity", 0))
+
+            if type_id not in stock_map or quantity <= 0:
+                continue
+
+            item_data = stock_map[type_id]
+            available = item_data["available"]
+            unit_price = item_data["unit_price"]
+            total_price = unit_price * quantity
+
+            notes = []
+            if quantity > available:
+                notes.append(
+                    {
+                        "icon": "fa-exclamation-triangle",
+                        "color": "orange",
+                        "message": "Requested %s but only %s available in stock."
+                        % (quantity, available),
+                    }
+                )
+                quantity = available
+                total_price = unit_price * quantity
+
+            contract_net_total += total_price
+
+            selected_items.append(
+                {
+                    "type_id": type_id,
+                    "name": item_data["name"],
+                    "quantity": quantity,
+                    "unit_price": unit_price,
+                    "total_price": total_price,
+                    "available": available,
+                    "notes": notes,
+                }
+            )
+
+        if selected_items:
+            user = request.user if request.user.is_authenticated else None
+
+            try:
+                last_id = ReverseTracking.objects.last().id
+            except AttributeError:
+                last_id = 0
+
+            tracking_number_str = (
+                BUYBACKPROGRAM_TRACKING_PREFILL
+                + "-R-"
+                + str(last_id)
+                + "-"
+                + uuid.uuid4().hex[:6].upper()
+            )
+
+            tracking = ReverseTracking(
+                program=program,
+                issuer_user=user,
+                net_price=contract_net_total,
+                tracking_number=tracking_number_str,
+                created_at=timezone.now(),
+            )
+            tracking.save()
+
+            objs = [
+                ReverseTrackingItem(
+                    tracking=tracking,
+                    eve_type_id=item["type_id"],
+                    quantity=item["quantity"],
+                    buy_value=item["unit_price"],
+                )
+                for item in selected_items
+            ]
+            ReverseTrackingItem.objects.bulk_create(objs)
+            tracking_number = tracking_number_str
+
+    context = {
+        "program": program,
+        "stock_data_json": json.dumps(stock_data),
+        "stock_data": stock_data,
+        "selected_items": selected_items,
+        "contract_net_total": contract_net_total,
+        "tracking_number": tracking_number,
+        "is_reverse_section": True,
+    }
+
+    return render(
+        request, "buybackprogram/reverse_program/reverse_calculate.html", context
+    )

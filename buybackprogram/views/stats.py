@@ -34,6 +34,7 @@ from ..models import (
     ContractItem,
     ContractNotification,
     Program,
+    ReverseTracking,
     Tracking,
     TrackingItem,
 )
@@ -474,3 +475,57 @@ def contract_details(request, contract_title):
     }
 
     return render(request, "buybackprogram/contract_details.html", context)
+
+
+@login_required
+@permission_required("buybackprogram.basic_access")
+def my_reverse_stats(request):
+    values = {
+        "outstanding": 0,
+        "finished": 0,
+        "outstanding_count": 0,
+        "finished_count": 0,
+    }
+
+    characters = CharacterOwnership.objects.filter(user=request.user).values_list(
+        "character__character_id", flat=True
+    )
+
+    # Get reverse trackings that have a linked contract for this user
+    tracking_numbers = (
+        ReverseTracking.objects.filter(contract__isnull=False)
+        .filter(contract__assignee_id__in=characters)
+        .filter(contract__date_expired__gte=timezone.now())
+        .prefetch_related("contract")
+    )
+
+    valid_contracts = []
+
+    for tracking in tracking_numbers:
+        tracking.contract.notes = ContractNotification.objects.filter(
+            contract=tracking.contract
+        )
+
+        if tracking.contract.status == "outstanding":
+            values["outstanding"] += tracking.contract.price
+            values["outstanding_count"] += 1
+        if tracking.contract.status == "finished":
+            values["finished"] += tracking.contract.price
+            values["finished_count"] += 1
+
+        tracking.contract.issuer_name = EveEntity.objects.resolve_name(
+            tracking.contract.issuer_id
+        )
+        tracking.contract.assignee_name = EveEntity.objects.resolve_name(
+            tracking.contract.assignee_id
+        )
+
+        valid_contracts.append(tracking)
+
+    context = {
+        "contracts": valid_contracts,
+        "values": values,
+        "is_reverse_section": True,
+    }
+
+    return render(request, "buybackprogram/reverse_program/reverse_stats.html", context)

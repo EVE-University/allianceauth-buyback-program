@@ -8,7 +8,11 @@
 {% endblock page_title %}
 
 {% block header_nav_collapse_left %}
-    {% include "buybackprogram/partials/base/menu.html" %}
+    {% if is_reverse_section %}
+         {% include "buybackprogram/partials/base/menu-reverse.html" %}
+    {% else %}
+        {% include "buybackprogram/partials/base/menu.html" %}
+    {% endif %}
 {% endblock %}
 
 {% block header_nav_brand %}
@@ -18,7 +22,11 @@
 {% if request.user.is_authenticated %}
     {% if perms.buybackprogram.manage_programs or perms.buybackprogram.manage_all_programs %}
         {% block header_nav_collapse_right %}
-            {% include "buybackprogram/partials/base/menu-management.html" %}
+            {% if is_reverse_section %}
+                {% include "buybackprogram/partials/base/menu-reverse-management.html" %}
+            {% else %}
+                {% include "buybackprogram/partials/base/menu-management.html" %}
+            {% endif %}
         {% endblock %}
     {% endif %}
 {% endif %}

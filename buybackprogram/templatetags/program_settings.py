@@ -195,3 +195,65 @@ def program_setting(program):
         settings.append(setting)
 
     return settings
+
+
+@register.filter
+def reverse_program_setting(program):
+    settings = []
+
+    if program.is_public:
+        settings.append(
+            {
+                "icon": "fa-globe",
+                "color": "cornflowerblue",
+                "message": "This program is publicly accessible without login.",
+            }
+        )
+
+    if program.markup:
+        settings.append(
+            {
+                "icon": "fa-percentage",
+                "color": "orange",
+                "message": "Items are sold with a %s%% markup on top of base price."
+                % program.markup,
+            }
+        )
+
+    if program.price_type == "Buy":
+        settings.append(
+            {
+                "icon": "fa-arrow-down",
+                "color": "green",
+                "message": "Prices are based on buy prices.",
+            }
+        )
+
+    if program.price_type == "Sell":
+        settings.append(
+            {
+                "icon": "fa-arrow-up",
+                "color": "tomato",
+                "message": "Prices are based on sell prices.",
+            }
+        )
+
+    if program.price_type == "Split":
+        settings.append(
+            {
+                "icon": "fa-expand-alt",
+                "color": "gold",
+                "message": "Prices are based on split prices.",
+            }
+        )
+
+    if program.is_corporation:
+        settings.append(
+            {
+                "icon": "fa-building",
+                "color": "mediumpurple",
+                "message": "Contracts are issued from the owner's corporation.",
+            }
+        )
+
+    return settings

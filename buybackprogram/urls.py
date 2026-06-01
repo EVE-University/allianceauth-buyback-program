@@ -119,4 +119,39 @@ urlpatterns = [
         common.marketgroup_autocomplete,
         name="marketgroup_autocomplete",
     ),
+    # Reverse buyback
+    path("reverse/", programs.reverse_index, name="reverse_index"),
+    path(
+        "reverse/program_add", programs.reverse_program_add, name="reverse_program_add"
+    ),
+    path(
+        "reverse/program/<int:program_pk>/edit",
+        programs.reverse_program_edit,
+        name="reverse_program_edit",
+    ),
+    path(
+        "reverse/program/<int:program_pk>/remove",
+        programs.reverse_program_remove,
+        name="reverse_program_remove",
+    ),
+    path(
+        "reverse/program/<int:program_pk>/calculate",
+        calculate.reverse_program_calculate,
+        name="reverse_program_calculate",
+    ),
+    path(
+        "reverse/hangar_sync",
+        programs.manual_hangar_sync,
+        name="manual_hangar_sync",
+    ),
+    path(
+        "reverse/my_stats",
+        stats.my_reverse_stats,
+        name="reverse_my_stats",
+    ),
+    path(
+        "reverse/stats/sync/",
+        programs.manual_reverse_contract_sync,
+        name="manual_reverse_contract_sync",
+    ),
 ]

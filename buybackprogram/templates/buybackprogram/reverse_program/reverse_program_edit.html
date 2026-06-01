@@ -1,0 +1,21 @@
+{% extends 'buybackprogram/page.html' %}
+{% load i18n %}
+{% load django_bootstrap5 %}
+{% load static %}
+
+{% block body %}
+<div class="card">
+    <h5 class="card-header">{% trans "Edit Reverse Buyback Program" %}</h5>
+    <div class="card-body">
+        <form class="form" action="{% url 'buybackprogram:reverse_program_edit' program_pk=program.id %}" method="POST">
+            {% csrf_token %}
+            {% bootstrap_form form %}
+            <button type="submit" class="btn btn-primary">{% trans "Save Changes" %}</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+{% include "buybackprogram/bundles/buybackprogram-css-light.html" %}
+{% endblock %}

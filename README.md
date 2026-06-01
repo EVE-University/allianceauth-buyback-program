@@ -73,6 +73,11 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
   - Notifications for new contracts
   - For [aa-discordbot](https://github.com/pvyParts/allianceauth-discordbot)
   - For [discordproxy](https://gitlab.com/ErikKalkoken/discordproxy)
+- Reverse buyback programs:
+  - Owner lists items available for purchase from their hangar
+  - Players submit buy requests and receive a tracking number
+  - Stock automatically synced from ESI corporation assets
+  - Supports public access without login
 
 ## Installation
 
@@ -99,6 +104,7 @@ Update the Eve Online API app used for authentication in your AA installation to
 - `esi-universe.read_structures.v1`
 - `esi-wallet.read_corporation_wallets.v1`
 - `esi-corporations.read_divisions.v1`
+- `esi-assets.read_corporation_assets.v1`
 
 ### Step 4 - Data Preload
 
@@ -152,6 +158,15 @@ CELERYBEAT_SCHEDULE['buybackprogram_update_all_wallets'] = {
     'task': 'buybackprogram.update_all_wallets',
     'schedule': crontab(minute=0),
 }
+# Buybackprogram hangar stock sync, updates reverse buyback stock every 30 minutes
+CELERYBEAT_SCHEDULE['buybackprogram_update_all_hangars'] = {
+    'task': 'buybackprogram.tasks.update_all_hangars',
+    'schedule': crontab(minute='*/30'),
+}
+CELERYBEAT_SCHEDULE['buybackprogram_update_all_reverse_contracts'] = {
+    'task': 'buybackprogram.tasks.update_all_reverse_contracts',
+    'schedule': crontab(minute='*/30'),
+}
 ```
 
 #### Additional settings
@@ -160,6 +175,7 @@ You may change the following settings by adding the lines in your `local.py` set
 
 Name | Description | Default | Options
 -- | -- | -- | --
+BUYBACKPROGRAM_ENABLE_REVERSE_BUYBACK | Enable or disable the reverse buyback feature entirely. When disabled the menu item will not appear. | True | `True`, `False`
 BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS | Prevents price calculations if there are any disallowed items in the parsed list | False | `True`, `False`
 BUYBACKPROGRAM_SHOW_LOCATION_COUNT | How many locations we will show on buyback index page before we change it to a pop-up show all locations button | 4 | Integer
 BUYBACKPROGRAM_TRACKING_PREFILL | This is the prefill tag you will have on the tracking description for your contracts | aa-bbp. | Free text input
@@ -444,3 +460,47 @@ Moon Ores | Ores from moon mining | Cobaltite, Loparite, Pollucite
 Ice Ores | Ores from ice mining | Blue Ice, Dark Glitter, Compressed Blue Ice ....
 Minerals | Contains materials for refining Standard Ore | Tritanium, Pyerite ....
 Salvage Materials | Salvage from loot | Armor Plates, Trigger Unit, Ancient Radar Decorrelator ...
+
+### Step 11 - Reverse Buyback Programs
+
+Reverse buyback programs allow you to sell items from your corporation hangar directly to players. Players submit a buy request, receive a tracking number, and you create a contract to them with the requested items.
+
+#### Creating a Reverse Program
+
+Click **Reverse Buyback** in the navigation menu, then click **1. Create Reverse Program**.
+
+#### Settings
+
+##### Name
+A display name for the reverse program.
+
+##### Manager
+The character or corporation used as the contract issuer.
+
+##### Is Corporation
+If ticked, contracts will be issued from the manager's corporation.
+
+##### Location
+The structure where stock is held and contracts will be created. The structure ID must be set on the location for hangar sync to work.
+
+##### Price Type
+The base price type used to value items. Default: Sell.
+
+##### Sell Markup %
+A markup percentage added on top of the base price.
+
+##### Expiration
+Expiration time for contracts created by the owner.
+
+##### Public Program
+If enabled, the program is visible and usable without login. Requires `APPS_WITH_PUBLIC_VIEWS = ["buybackprogram"]` in `local.py`.
+
+#### Syncing Stock
+
+Once your program is created, click **Refresh Stock** in the management menu to pull current hangar contents from ESI. Stock will also update automatically every 30 minutes if the celery beat task is configured.
+
+> :information_source: Only items located at a structure with a configured Structure ID will be synced. Make sure your location has a structure ID set.
+
+#### How it works for players
+
+Players navigate to **Reverse Buyback**, click **Buy** on a program, paste a list of items they want, and submit. The calculator checks availability against current stock and generates a price and tracking number. The player then waits for the owner to create a contract to them using the tracking number as the contract title.

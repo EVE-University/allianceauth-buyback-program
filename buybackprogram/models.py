@@ -45,6 +45,7 @@ esi = ESIClientProvider(
         "GetCorporationsCorporationIdContractsContractIdItems",
         "GetCorporationsCorporationIdWallets",
         "GetCorporationsCorporationIdDivisions",
+        "GetCorporationsCorporationIdAssets",
     ],
 )
 
@@ -290,6 +291,211 @@ class Owner(models.Model):
                 "Track prefill contracts is set to %s, passing prefill contract checks"
                 % BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS
             )
+
+    def update_reverse_contracts_esi(self, token):
+        logger.debug("Fetching reverse contracts for %s" % self.character)
+
+        contracts = self._fetch_contracts(token=token)
+        corporation_contracts = self._fetch_corporation_contracts(token=token)
+        all_contracts = contracts + corporation_contracts
+
+        logger.debug("Total contracts for reverse matching: %s" % len(all_contracts))
+
+        reverse_trackings = ReverseTracking.objects.all()
+
+        logger.debug("Got %s reverse tracking numbers" % len(reverse_trackings))
+
+        for tracking in reverse_trackings:
+            if tracking.program:
+                for contract in all_contracts:
+                    if tracking.tracking_number in contract["title"]:
+                        logger.debug(
+                            "Found matching reverse tracking for: %s"
+                            % tracking.tracking_number
+                        )
+                        self._process_reverse_contract(contract, tracking)
+                        break
+
+    def _process_reverse_contract(self, contract, tracking):
+        """Links an ESI contract to a ReverseTracking object"""
+        try:
+            contract_obj = Contract.objects.get(contract_id=contract["contract_id"])
+        except Contract.DoesNotExist:
+            contract_obj = Contract()
+
+        contract_obj.contract_id = contract["contract_id"]
+        contract_obj.issuer_id = contract.get("issuer_id")
+        contract_obj.assignee_id = contract.get("assignee_id")
+        contract_obj.status = contract.get("status")
+        contract_obj.title = contract.get("title")
+        contract_obj.price = contract.get("price", 0)
+        contract_obj.date_issued = contract.get("date_issued")
+        contract_obj.date_expired = contract.get("date_expired")
+        contract_obj.date_completed = contract.get("date_completed")
+        contract_obj.start_location_id = contract.get("start_location_id")
+        contract_obj.volume = contract.get("volume", 0)
+
+        try:
+            contract_obj.save()
+            logger.debug("Saved reverse contract %s" % contract_obj.contract_id)
+        except Exception as e:
+            logger.error("Error saving reverse contract: %s" % e)
+            return
+
+        ReverseTracking.objects.filter(pk=tracking.pk).update(contract=contract_obj)
+
+        logger.debug(
+            "Linked reverse contract %s to tracking %s"
+            % (contract_obj.contract_id, tracking.tracking_number)
+        )
+
+    def update_hangar_divisions_esi(self, token):
+        """Fetches corporation hangar division names from ESI and updates the cache."""
+        logger.debug(f"Updating hangar division names for {self.corporation}")
+
+        try:
+            divisions_res = (
+                esi.client.Corporation.GetCorporationsCorporationIdDivisions(
+                    corporation_id=self.corporation.corporation_id, token=token
+                ).results()
+            )
+
+            try:
+                hangars = divisions_res.hangar
+            except AttributeError:
+                hangars = divisions_res.get("hangar", [])
+
+            for h in hangars:
+                try:
+                    div = h.division
+                    name = getattr(h, "name", None)
+                except AttributeError:
+                    if isinstance(h, dict):
+                        div = h.get("division")
+                        name = h.get("name")
+                    else:
+                        continue
+
+                if not div:
+                    continue
+
+                default_name = "Main Hangar" if div == 1 else f"Hangar Division {div}"
+                HangarDivision.objects.update_or_create(
+                    owner=self,
+                    division_id=div,
+                    defaults={"name": name if name else default_name},
+                )
+
+            logger.debug(
+                f"Successfully updated hangar division names for {self.corporation}"
+            )
+
+        except Exception as e:
+            if "HTTPNotModified" in str(type(e)) or "304" in str(e):
+                logger.debug(
+                    f"Hangar divisions for {self.corporation} not modified (304). Skipping."
+                )
+            else:
+                logger.error(
+                    f"Failed to update hangar divisions for {self.corporation}: {e}"
+                )
+
+    def update_hangar_esi(self, token):
+        """Fetches corporation assets from ESI and updates HangarStock for all reverse programs."""
+        logger.debug("Fetching hangar assets for %s" % self.corporation)
+
+        reverse_programs = ReverseProgram.objects.filter(owner=self)
+
+        if not reverse_programs.exists():
+            logger.debug(
+                "No reverse programs for %s, skipping hangar sync" % self.corporation
+            )
+            return
+
+        try:
+            assets = esi.client.Assets.GetCorporationsCorporationIdAssets(
+                corporation_id=self.corporation.corporation_id,
+                token=token,
+            ).results()
+        except Exception as e:
+            logger.error("Error fetching assets for %s: %s" % (self.corporation, e))
+            return
+
+        # Build a map of {(location_id, location_flag): {type_id: quantity}}
+        location_stock = {}
+        for asset in assets:
+            try:
+                location_id = asset.location_id
+                type_id = asset.type_id
+                quantity = asset.quantity
+                location_flag = asset.location_flag
+            except AttributeError:
+                location_id = asset["location_id"]
+                type_id = asset["type_id"]
+                quantity = asset["quantity"]
+                location_flag = asset["location_flag"]
+
+            key = (location_id, location_flag)
+            if key not in location_stock:
+                location_stock[key] = {}
+            location_stock[key][type_id] = (
+                location_stock[key].get(type_id, 0) + quantity
+            )
+
+        # Update HangarStock for each reverse program
+        for program in reverse_programs:
+            program_location_ids = set(
+                program.location.values_list("structure_id", flat=True).exclude(
+                    structure_id__isnull=True
+                )
+            )
+
+            division_flag = (
+                program.hangar_division.location_flag
+                if program.hangar_division
+                else "Hangar"
+            )
+
+            logger.debug(
+                "Asset location keys found: %s" % list(location_stock.keys())[:20]
+            )
+            logger.debug(
+                "Program location IDs: %s, division flag: %s"
+                % (program_location_ids, division_flag)
+            )
+
+            # Merge stock across all matching locations for this program
+            merged_stock = {}
+            for loc_id in program_location_ids:
+                key = (loc_id, division_flag)
+                for type_id, qty in location_stock.get(key, {}).items():
+                    merged_stock[type_id] = merged_stock.get(type_id, 0) + qty
+
+            # Clear existing stock and replace
+            HangarStock.objects.filter(program=program).delete()
+
+            objs = []
+            for type_id, quantity in merged_stock.items():
+                eve_type = EveType.objects.filter(pk=type_id).first()
+                if eve_type:
+                    objs.append(
+                        HangarStock(
+                            program=program,
+                            eve_type=eve_type,
+                            quantity=quantity,
+                        )
+                    )
+
+            try:
+                HangarStock.objects.bulk_create(objs)
+                logger.debug(
+                    "Updated %s hangar stock items for program %s"
+                    % (len(objs), program.pk)
+                )
+            except Exception as e:
+                logger.error(
+                    "Error saving hangar stock for program %s: %s" % (program.pk, e)
+                )
 
     def _process_contract(self, contract, tracking, token):
         # Check if we already have the contract stored
@@ -1851,4 +2057,193 @@ class StaticItemPrice(models.Model):
 
     class Meta:
         unique_together = ["program", "eve_type"]
+        default_permissions = ()
+
+
+class HangarDivision(models.Model):
+    LOCATION_FLAGS = {
+        1: "Hangar",
+        2: "CorpSAG1",
+        3: "CorpSAG2",
+        4: "CorpSAG3",
+        5: "CorpSAG4",
+        6: "CorpSAG5",
+        7: "CorpSAG6",
+    }
+    owner = models.ForeignKey(Owner, on_delete=models.CASCADE, related_name="hangars")
+    division_id = models.IntegerField()
+    name = models.CharField(max_length=128)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = (("owner", "division_id"),)
+        default_permissions = ()
+
+    @property
+    def location_flag(self):
+        return self.LOCATION_FLAGS.get(self.division_id, "Hangar")
+
+    def __str__(self):
+        return self.name
+
+
+class ReverseProgram(models.Model):
+    """A reverse buyback program where the owner sells items to players"""
+
+    name = models.CharField(
+        max_length=64,
+        help_text="A name or description for this reverse buyback program.",
+    )
+
+    owner = models.ForeignKey(
+        Owner,
+        verbose_name="Manager",
+        on_delete=models.deletion.CASCADE,
+        related_name="+",
+    )
+
+    is_corporation = models.BooleanField(
+        default=False,
+        help_text="If the contract should be issued from the owner's corporation.",
+    )
+
+    location = models.ManyToManyField(
+        Location,
+        help_text="Locations where stock is held and contracts will be created.",
+        related_name="+",
+    )
+
+    hangar_division = models.ForeignKey(
+        HangarDivision,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        help_text="The corporation hangar division where stock is stored.",
+    )
+
+    expiration = models.CharField(
+        max_length=7,
+        choices=Program.Expiration.choices,
+        default=Program.Expiration.WEEK2,
+        help_text="Expiration time for contracts.",
+    )
+
+    price_type = models.CharField(
+        max_length=7,
+        choices=Program.PriceType.choices,
+        default=Program.PriceType.SELL,
+        help_text="Price type to use as the base price. Default: Sell",
+    )
+
+    markup = models.IntegerField(
+        verbose_name="Sell markup %",
+        default=0,
+        validators=[MaxValueValidator(100), MinValueValidator(0)],
+        help_text="Markup percentage added on top of the base price.",
+    )
+
+    is_public = models.BooleanField(
+        verbose_name="Public program",
+        default=False,
+        help_text="If enabled, this program is visible and usable without login.",
+    )
+
+    discord_dm_notification = models.BooleanField(
+        verbose_name="Discord direct messages for new requests",
+        default=False,
+        help_text="Receive a DM notification each time a new buy request is created.",
+    )
+
+    discord_channel_notification = models.CharField(
+        verbose_name="Discord webhook for notifications",
+        max_length=256,
+        null=True,
+        blank=True,
+        help_text="Discord webhook to send buy request notifications to.",
+    )
+
+    class Meta:
+        default_permissions = ()
+
+    def user_can_manage(self, user):
+        if user.has_perm("buybackprogram.manage_all_programs"):
+            return True
+        return self.owner.user == user
+
+
+class HangarStock(models.Model):
+    """Current inventory available in a reverse buyback program"""
+
+    program = models.ForeignKey(
+        ReverseProgram,
+        on_delete=models.deletion.CASCADE,
+        related_name="stock",
+    )
+
+    eve_type = models.ForeignKey(
+        EveType,
+        on_delete=models.deletion.CASCADE,
+    )
+
+    quantity = models.IntegerField()
+
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = ("program", "eve_type")
+        default_permissions = ()
+
+
+class ReverseTracking(models.Model):
+    """Tracks a player's buy request against a reverse buyback program"""
+
+    program = models.ForeignKey(
+        ReverseProgram,
+        null=True,
+        on_delete=models.deletion.SET_NULL,
+        related_name="+",
+    )
+
+    contract = models.ForeignKey(
+        Contract,
+        null=True,
+        blank=True,
+        on_delete=models.deletion.SET_NULL,
+    )
+
+    issuer_user = models.ForeignKey(
+        User,
+        null=True,
+        blank=True,
+        on_delete=models.deletion.SET_NULL,
+        related_name="+",
+    )
+
+    net_price = models.DecimalField(max_digits=20, decimal_places=2)
+    tracking_number = models.CharField(max_length=32)
+    created_at = models.DateTimeField(null=True, blank=True)
+    additional_notes = models.TextField(null=True, blank=True)
+
+    class Meta:
+        default_permissions = ()
+
+
+class ReverseTrackingItem(models.Model):
+    """Items included in a reverse buyback tracking record"""
+
+    tracking = models.ForeignKey(
+        ReverseTracking,
+        on_delete=models.deletion.CASCADE,
+    )
+
+    eve_type = models.ForeignKey(
+        EveType,
+        on_delete=models.deletion.CASCADE,
+    )
+
+    quantity = models.IntegerField()
+
+    buy_value = models.DecimalField(max_digits=20, decimal_places=2)
+
+    class Meta:
         default_permissions = ()

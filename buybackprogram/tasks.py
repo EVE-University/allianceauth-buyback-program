@@ -23,7 +23,14 @@ from buybackprogram.app_settings import (
     BUYBACKPROGRAM_PRICE_SOURCE_ID,
     BUYBACKPROGRAM_PRICE_SOURCE_NAME,
 )
-from buybackprogram.models import ItemPrices, Owner, Program, Tracking, TrackingItem
+from buybackprogram.models import (
+    ItemPrices,
+    Owner,
+    Program,
+    ReverseProgram,
+    Tracking,
+    TrackingItem,
+)
 
 from .app_settings import (
     BUYBACKPROGRAM_TASKS_TIME_LIMIT,
@@ -584,3 +591,169 @@ def update_all_wallets_task():
             logger.error(f"Unexpected error syncing wallets for {owner}: {e}")
 
     logger.info("Completed wallet sync task.")
+
+
+@shared_task(
+    name="buybackprogram.tasks.update_hangar_for_owner",
+    bind=True,
+    base=QueueOnce,
+    once={"keys": ["owner_pk"], "graceful": True},
+    max_retries=None,
+    time_limit=BUYBACKPROGRAM_TASKS_TIME_LIMIT,
+    autoretry_for=(
+        OSError,
+        HTTPBadGateway,
+        HTTPGatewayTimeout,
+        HTTPServiceUnavailable,
+    ),
+    retry_kwargs={"max_retries": 3},
+    retry_backoff=30,
+)
+def update_hangar_for_owner(self, owner_pk):
+    """Fetches hangar stock from ESI for all reverse programs owned by this owner"""
+    try:
+        owner = _get_owner(owner_pk)
+
+        token_obj = Token.get_token(
+            owner.character.character.character_id,
+            scopes=["esi-assets.read_corporation_assets.v1"],
+        )
+
+        if not token_obj:
+            logger.error(f"No valid token found for {owner}")
+            return None
+
+        return owner.update_hangar_esi(token=token_obj)
+
+    except TokenError:
+        logger.error("Invalid token provided.")
+        return None
+    except Exception as e:
+        logger.error(f"An unexpected error occurred: {str(e)}")
+        return None
+
+
+@shared_task(**TASK_DEFAULT_KWARGS)
+def update_all_hangars():
+    logger.debug("Starting all hangar stock updates")
+    owners = Owner.objects.filter(
+        id__in=ReverseProgram.objects.values("owner_id")
+    ).distinct()
+    for owner in owners:
+        logger.debug("Updating hangar stock for %s" % owner)
+        update_hangar_for_owner.apply_async(
+            kwargs={"owner_pk": owner.pk},
+            priority=NORMAL_TASK_PRIORITY,
+        )
+
+
+@shared_task(
+    name="buybackprogram.tasks.update_hangar_divisions_for_owner",
+    bind=True,
+    base=QueueOnce,
+    once={"keys": ["owner_pk"], "graceful": True},
+    max_retries=None,
+    time_limit=BUYBACKPROGRAM_TASKS_TIME_LIMIT,
+    autoretry_for=(
+        OSError,
+        HTTPBadGateway,
+        HTTPGatewayTimeout,
+        HTTPServiceUnavailable,
+    ),
+    retry_kwargs={"max_retries": 3},
+    retry_backoff=30,
+)
+def update_hangar_divisions_for_owner(self, owner_pk):
+    """Fetches hangar division names from ESI for the given owner"""
+    try:
+        owner = _get_owner(owner_pk)
+
+        token_obj = Token.get_token(
+            owner.character.character.character_id,
+            scopes=["esi-corporations.read_divisions.v1"],
+        )
+
+        if not token_obj:
+            logger.error(f"No valid token found for {owner}")
+            return None
+
+        return owner.update_hangar_divisions_esi(token=token_obj)
+
+    except TokenError:
+        logger.error("Invalid token provided.")
+        return None
+    except Exception as e:
+        logger.error(f"An unexpected error occurred: {str(e)}")
+        return None
+
+
+@shared_task(**TASK_DEFAULT_KWARGS)
+def update_all_hangar_divisions():
+    logger.debug("Starting all hangar division name updates")
+    owners = Owner.objects.filter(
+        id__in=ReverseProgram.objects.values("owner_id")
+    ).distinct()
+    for owner in owners:
+        logger.debug("Updating hangar divisions for %s" % owner)
+        update_hangar_divisions_for_owner.apply_async(
+            kwargs={"owner_pk": owner.pk},
+            priority=NORMAL_TASK_PRIORITY,
+        )
+
+
+@shared_task(
+    name="buybackprogram.tasks.update_reverse_contracts_for_owner",
+    bind=True,
+    base=QueueOnce,
+    once={"keys": ["owner_pk"], "graceful": True},
+    max_retries=None,
+    time_limit=BUYBACKPROGRAM_TASKS_TIME_LIMIT,
+    autoretry_for=(
+        OSError,
+        HTTPBadGateway,
+        HTTPGatewayTimeout,
+        HTTPServiceUnavailable,
+    ),
+    retry_kwargs={"max_retries": 3},
+    retry_backoff=30,
+)
+def update_reverse_contracts_for_owner(self, owner_pk):
+    """Fetches and links reverse buyback contracts for the given owner"""
+    try:
+        owner = _get_owner(owner_pk)
+
+        token_obj = Token.get_token(
+            owner.character.character.character_id,
+            scopes=[
+                "esi-contracts.read_character_contracts.v1",
+                "esi-contracts.read_corporation_contracts.v1",
+            ],
+        )
+
+        if not token_obj:
+            logger.error(f"No valid token found for {owner}")
+            return None
+
+        return owner.update_reverse_contracts_esi(token=token_obj)
+
+    except TokenError:
+        logger.error("Invalid token provided.")
+        return None
+    except Exception as e:
+        logger.error(f"An unexpected error occurred: {str(e)}")
+        return None
+
+
+@shared_task(**TASK_DEFAULT_KWARGS)
+def update_all_reverse_contracts():
+    """Queues reverse contract updates for all owners with reverse programs"""
+    logger.debug("Starting all reverse contract updates")
+    owners = Owner.objects.filter(
+        id__in=ReverseProgram.objects.values("owner_id")
+    ).distinct()
+    for owner in owners:
+        logger.debug("Updating reverse contracts for %s" % owner)
+        update_reverse_contracts_for_owner.apply_async(
+            kwargs={"owner_pk": owner.pk},
+            priority=NORMAL_TASK_PRIORITY,
+        )

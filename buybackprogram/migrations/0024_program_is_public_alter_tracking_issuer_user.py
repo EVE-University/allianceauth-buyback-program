@@ -6,21 +6,30 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0023_program_t1_refining_rate_and_more'),
+        ("buybackprogram", "0023_program_t1_refining_rate_and_more"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='program',
-            name='is_public',
-            field=models.BooleanField(default=False, help_text='If enabled, unauthenticated users can access the price calculator for this program via a public URL.', verbose_name='Public calculator'),
+            model_name="program",
+            name="is_public",
+            field=models.BooleanField(
+                default=False,
+                help_text="If enabled, unauthenticated users can access the price calculator for this program via a public URL.",
+                verbose_name="Public calculator",
+            ),
         ),
         migrations.AlterField(
-            model_name='tracking',
-            name='issuer_user',
-            field=models.ForeignKey(blank=True, null=True, on_delete=django.db.models.deletion.CASCADE, related_name='+', to=settings.AUTH_USER_MODEL),
+            model_name="tracking",
+            name="issuer_user",
+            field=models.ForeignKey(
+                blank=True,
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="+",
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
     ]

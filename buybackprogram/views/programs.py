@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -7,14 +8,20 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy
 from esi.decorators import token_required
 from esi.errors import TokenError
+from esi.models import Token
 
 from allianceauth.authentication.models import CharacterOwnership
 from allianceauth.eveonline.models import EveCharacter, EveCorporationInfo
 from allianceauth.services.hooks import get_extension_logger
 
-from buybackprogram.forms import LocationForm, ProgramForm
-from buybackprogram.models import Location, Owner, Program
-from buybackprogram.tasks import update_contracts_for_owner
+from buybackprogram.forms import LocationForm, ProgramForm, ReverseProgramForm
+from buybackprogram.models import Location, Owner, Program, ReverseProgram
+from buybackprogram.tasks import (
+    update_contracts_for_owner,
+    update_hangar_divisions_for_owner,
+    update_hangar_for_owner,
+    update_reverse_contracts_for_owner,
+)
 from buybackprogram.utils import can_manage_program_test, messages_plus
 
 logger = get_extension_logger(__name__)
@@ -29,6 +36,7 @@ logger = get_extension_logger(__name__)
         "esi-universe.read_structures.v1",
         "esi-wallet.read_corporation_wallets.v1",
         "esi-corporations.read_divisions.v1",
+        "esi-assets.read_corporation_assets.v1",
     ]
 )
 def setup(request, token):
@@ -335,3 +343,229 @@ def manual_contract_sync(request):
     )
 
     return redirect("buybackprogram:program_stats")
+
+
+def reverse_index(request):
+    if request.user.has_perm("buybackprogram.manage_all_programs"):
+        programs = ReverseProgram.objects.all()
+    elif request.user.has_perm("buybackprogram.manage_programs"):
+        programs = ReverseProgram.objects.filter(
+            Q(owner__user=request.user) | Q(is_public=True)
+        ).distinct()
+    else:
+        programs = ReverseProgram.objects.filter(is_public=True)
+
+    context = {
+        "programs": programs,
+        "is_reverse_section": True,
+    }
+
+    return render(request, "buybackprogram/reverse_program/reverse_index.html", context)
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def reverse_program_add(request):
+    # Smart Sync: Ensure all of the user's corporations have hangar divisions loaded
+    owners = Owner.objects.filter(user=request.user)
+    logger.debug(
+        f"reverse_program_add: found {owners.count()} owner(s) for user {request.user}"
+    )
+
+    for owner in owners:
+        hangar_count = owner.hangars.count()
+        logger.debug(
+            f"reverse_program_add: owner {owner} has {hangar_count} cached hangar divisions"
+        )
+
+        if not owner.hangars.exists():
+            logger.debug(
+                f"reverse_program_add: no hangars cached for {owner}, attempting ESI sync"
+            )
+            try:
+                token_obj = Token.get_token(
+                    owner.character.character.character_id,
+                    scopes=["esi-corporations.read_divisions.v1"],
+                )
+                logger.debug(
+                    f"reverse_program_add: token found: {token_obj is not None}"
+                )
+                if token_obj:
+                    owner.update_hangar_divisions_esi(token=token_obj)
+                    logger.debug(
+                        f"reverse_program_add: after sync, owner {owner} now has {owner.hangars.count()} hangar divisions"
+                    )
+                else:
+                    logger.warning(
+                        f"reverse_program_add: no valid token found for {owner}"
+                    )
+            except TokenError:
+                logger.warning(f"reverse_program_add: TokenError for {owner}")
+            except Exception as e:
+                logger.error(
+                    f"reverse_program_add: unexpected error during hangar sync for {owner}: {e}"
+                )
+        else:
+            logger.debug(
+                f"reverse_program_add: hangars already cached for {owner}, skipping sync"
+            )
+
+    form = ReverseProgramForm(request.POST or None, user=request.user)
+
+    from buybackprogram.models import HangarDivision
+
+    total_hangars = HangarDivision.objects.filter(owner__user=request.user).count()
+    logger.debug(
+        f"reverse_program_add: total HangarDivision objects for user {request.user}: {total_hangars}"
+    )
+    logger.debug(
+        f"reverse_program_add: form hangar_division queryset count: {form.fields['hangar_division'].queryset.count()}"
+    )
+
+    if request.POST and form.is_valid():
+        new_program = form.save()
+
+        messages_plus.success(
+            request,
+            format_html(
+                gettext_lazy("New reverse buyback program %(name)s created")
+                % {"name": format_html("<strong>{}</strong>", new_program.name)}
+            ),
+        )
+
+        return HttpResponseRedirect(reverse("buybackprogram:reverse_index"))
+
+    context = {
+        "form": form,
+        "is_reverse_section": True,
+    }
+
+    return render(
+        request, "buybackprogram/reverse_program/reverse_program_add.html", context
+    )
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def reverse_program_edit(request, program_pk):
+    instance = ReverseProgram.objects.get(pk=program_pk)
+
+    if instance.owner.user != request.user and not request.user.has_perm(
+        "buybackprogram.manage_all_programs"
+    ):
+        messages_plus.error(
+            request, "You do not have permission to manage this program."
+        )
+        return redirect("buybackprogram:reverse_index")
+
+    if request.method == "POST":
+        form = ReverseProgramForm(request.POST, instance=instance, user=request.user)
+
+        if form.is_valid():
+            updated_program = form.save()
+
+            messages_plus.success(
+                request,
+                format_html(
+                    gettext_lazy("Reverse program %(name)s updated")
+                    % {"name": format_html("<strong>{}</strong>", updated_program.name)}
+                ),
+            )
+
+            return HttpResponseRedirect(reverse("buybackprogram:reverse_index"))
+    else:
+        form = ReverseProgramForm(instance=instance, user=request.user)
+
+    context = {
+        "program": instance,
+        "form": form,
+        "is_reverse_section": True,
+    }
+
+    return render(
+        request, "buybackprogram/reverse_program/reverse_program_edit.html", context
+    )
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def reverse_program_remove(request, program_pk):
+    program = ReverseProgram.objects.get(pk=program_pk)
+
+    if program.owner.user == request.user or request.user.has_perm(
+        "buybackprogram.manage_all_programs"
+    ):
+        program.delete()
+
+        messages_plus.warning(
+            request,
+            format_html(
+                gettext_lazy("Deleted reverse program %(name)s")
+                % {"name": format_html("<strong>{}</strong>", program.name)}
+            ),
+        )
+    else:
+        messages_plus.error(
+            request,
+            "You do not have permission to delete this program.",
+        )
+
+    return redirect("buybackprogram:reverse_index")
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def manual_hangar_sync(request):
+    owners = Owner.objects.filter(user=request.user)
+
+    if not owners.exists():
+        messages_plus.error(request, "No manager profiles found.")
+        return redirect("buybackprogram:reverse_index")
+
+    count = 0
+    for owner in owners:
+        if ReverseProgram.objects.filter(owner=owner).exists():
+            update_hangar_for_owner.delay(owner_pk=owner.pk)
+            update_hangar_divisions_for_owner.delay(owner_pk=owner.pk)
+            count += 1
+
+    if count:
+        messages_plus.success(
+            request,
+            f"Hangar stock sync started in the background for {count} manager(s). "
+            "Stock will update shortly.",
+        )
+    else:
+        messages_plus.warning(
+            request,
+            "No reverse programs found for your managers.",
+        )
+
+    return redirect("buybackprogram:reverse_index")
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def manual_reverse_contract_sync(request):
+    owners = Owner.objects.filter(user=request.user)
+
+    if not owners.exists():
+        messages_plus.error(request, "No manager profiles found.")
+        return redirect("buybackprogram:reverse_index")
+
+    count = 0
+    for owner in owners:
+        if ReverseProgram.objects.filter(owner=owner).exists():
+            update_reverse_contracts_for_owner.delay(owner_pk=owner.pk)
+            count += 1
+
+    if count:
+        messages_plus.success(
+            request,
+            f"Reverse contract sync started for {count} manager(s). "
+            "Contracts will update shortly.",
+        )
+    else:
+        messages_plus.warning(request, "No reverse programs found for your managers.")
+
+    return redirect("buybackprogram:reverse_index")

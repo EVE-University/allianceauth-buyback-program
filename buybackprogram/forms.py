@@ -3,7 +3,15 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils.translation import gettext as _
 from eveuniverse.models import EveGroup, EveMarketGroup, EveSolarSystem, EveType
 
-from buybackprogram.models import Location, Owner, Program, UserSettings, WalletDivision
+from buybackprogram.models import (
+    HangarDivision,
+    Location,
+    Owner,
+    Program,
+    ReverseProgram,
+    UserSettings,
+    WalletDivision,
+)
 
 
 class ProgramForm(forms.ModelForm):
@@ -238,3 +246,39 @@ class AddWatchlistForm(forms.Form):
             )
 
         return cleaned_data
+
+
+class ReverseProgramForm(forms.ModelForm):
+    class Meta:
+        model = ReverseProgram
+        fields = "__all__"
+        labels = {
+            "markup": "Sell markup %",
+            "is_public": "Public program",
+            "is_corporation": "Use corporation as contract issuer",
+        }
+
+    def __init__(self, *args, **kwargs):
+        self.user = kwargs.pop("user", None)
+
+        super(ReverseProgramForm, self).__init__(*args, **kwargs)
+        self.fields["owner"].queryset = Owner.objects.filter(user=self.user)
+        self.fields["location"].queryset = Location.objects.filter(
+            owner__user=self.user
+        )
+        self.fields["hangar_division"].queryset = HangarDivision.objects.filter(
+            owner__user=self.user
+        )
+
+
+class ReverseCalculatorForm(forms.Form):
+    items = forms.CharField(
+        widget=forms.Textarea,
+        label="Items",
+        help_text="Copy and paste the items you want to buy from your inventory or a market list. Quantities will be checked against available stock.",
+    )
+    additional_notes = forms.CharField(
+        label="Additional Notes",
+        help_text="Optional notes for the program owner.",
+        required=False,
+    )
