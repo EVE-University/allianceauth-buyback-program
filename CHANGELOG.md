@@ -57,6 +57,8 @@ Section Order:
 - Added missing ISK mark, fixes #94
 - Added additional notes to contract details, fixes #98
 - Added option to price T1 (meta 1-4) items based on refined output instead of raw price, closes #63
+- Added reverse buyback, closes #30
+- Fixed missing month navigation on leaderboard, closes #110
 
 ## [2.3.4] - 2026-04-03
 

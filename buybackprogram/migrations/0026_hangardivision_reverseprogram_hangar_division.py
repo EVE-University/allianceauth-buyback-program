@@ -5,29 +5,52 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0025_reverseprogram_reversetracking_reversetrackingitem_and_more'),
+        (
+            "buybackprogram",
+            "0025_reverseprogram_reversetracking_reversetrackingitem_and_more",
+        ),
     ]
 
     operations = [
         migrations.CreateModel(
-            name='HangarDivision',
+            name="HangarDivision",
             fields=[
-                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('division_id', models.IntegerField()),
-                ('name', models.CharField(max_length=128)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('owner', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='hangars', to='buybackprogram.owner')),
+                (
+                    "id",
+                    models.AutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                ("division_id", models.IntegerField()),
+                ("name", models.CharField(max_length=128)),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "owner",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="hangars",
+                        to="buybackprogram.owner",
+                    ),
+                ),
             ],
             options={
-                'default_permissions': (),
-                'unique_together': {('owner', 'division_id')},
+                "default_permissions": (),
+                "unique_together": {("owner", "division_id")},
             },
         ),
         migrations.AddField(
-            model_name='reverseprogram',
-            name='hangar_division',
-            field=models.ForeignKey(blank=True, help_text='The corporation hangar division where stock is stored.', null=True, on_delete=django.db.models.deletion.SET_NULL, to='buybackprogram.hangardivision'),
+            model_name="reverseprogram",
+            name="hangar_division",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="The corporation hangar division where stock is stored.",
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                to="buybackprogram.hangardivision",
+            ),
         ),
     ]
