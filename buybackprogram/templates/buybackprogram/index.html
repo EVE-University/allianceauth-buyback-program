@@ -97,7 +97,7 @@
                         <a class="btn btn-sm btn-info" href="{% url 'buybackprogram:program_leaderboard' program_pk=program.id %}">{% trans "Leaderboard" %}</a>
                     {% endif %}
 
-                    {% if program.owner.user == request.user or perms.buybackprogram.see_performance %}
+                    {% if request.user.is_authenticated and program.owner.user == request.user or perms.buybackprogram.see_performance %}
                         <a class="btn btn-sm btn-info" href="{% url 'buybackprogram:program_performance' program_pk=program.id %}">{% trans "Performance" %}</a>
                     {% endif %}
 

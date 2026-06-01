@@ -18,11 +18,16 @@ from buybackprogram.models import (
     Contract,
     ContractItem,
     ContractNotification,
+    HangarDivision,
+    HangarStock,
     ItemPrices,
     Location,
     Owner,
     Program,
     ProgramItem,
+    ReverseProgram,
+    ReverseTracking,
+    ReverseTrackingItem,
     Tracking,
     TrackingItem,
     UserSettings,
@@ -40,13 +45,12 @@ def random_eve_type_id() -> int:
 
 
 def random_eve_type() -> EveType:
-    eve_type_did = random_eve_type_id()
-    if not eve_type_did:
+    eve_type_id = random_eve_type_id()
+    if not eve_type_id:
         return None
-    return EveType.objects.get(id=eve_type_did)
+    return EveType.objects.get(id=eve_type_id)
 
 
-# TODO: Move to app_utils
 class EveEntityFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = EveEntity
@@ -88,6 +92,9 @@ class UserProjectManagerFactory(UserMainFactory):
         "esi-contracts.read_character_contracts.v1",
         "esi-contracts.read_corporation_contracts.v1",
         "esi-universe.read_structures.v1",
+        "esi-wallet.read_corporation_wallets.v1",
+        "esi-corporations.read_divisions.v1",
+        "esi-assets.read_corporation_assets.v1",
     ]
     permissions__ = ["buybackprogram.basic_access", "buybackprogram.manage_programs"]
 
@@ -95,8 +102,6 @@ class UserProjectManagerFactory(UserMainFactory):
 class UserIssuerFactory(UserMainFactory):
     main_character__scopes = [
         "esi-contracts.read_character_contracts.v1",
-        "esi-contracts.read_corporation_contracts.v1",
-        "esi-universe.read_structures.v1",
     ]
     permissions__ = ["buybackprogram.basic_access"]
 
@@ -132,24 +137,36 @@ class LocationFactory(factory.django.DjangoModelFactory):
         return obj
 
 
+class LocationWithStructureFactory(LocationFactory):
+    """Location with a structure ID set — needed for hangar stock matching."""
+
+    structure_id = factory.Sequence(lambda n: 1_000_000_000_000 + n)
+
+
 class ProgramFactory(factory.django.DjangoModelFactory):
     class Meta:
         model = Program
 
     name = factory.Faker("sentence")
     owner = factory.SubFactory(OwnerFactory)
+    is_public = False
 
     @factory.post_generation
     def location(self, create, extracted, **kwargs):
         if not create:
             return
-
         if extracted:
             for obj in extracted:
                 self.location.add(obj)
         else:
             obj = LocationFactory()
             self.location.add(obj)
+
+
+class PublicProgramFactory(ProgramFactory):
+    """Program with is_public=True."""
+
+    is_public = True
 
 
 class ProgramItemFactory(factory.django.DjangoModelFactory):
@@ -178,7 +195,7 @@ class ItemPricesFactory(factory.django.DjangoModelFactory):
     def eve_type(self):
         obj = random_eve_type()
         if not obj:
-            raise RuntimeError("No EveType found for ProgramItemFactory.")
+            raise RuntimeError("No EveType found for ItemPricesFactory.")
         return obj
 
 
@@ -202,7 +219,6 @@ class ContractFactory(factory.django.DjangoModelFactory):
 class EsiContractFactory(factory.DictFactory):
     """Contract dictionary returned from ESI endpoint."""
 
-    # acceptor_id
     assignee_id = factory.Sequence(lambda n: 90_000 + n)
     availability = "public"
     contract_id = factory.Sequence(lambda n: 1_000_000_000 + n)
@@ -255,7 +271,7 @@ class ContractItemFactory(factory.django.DjangoModelFactory):
     def eve_type(self):
         obj = random_eve_type()
         if not obj:
-            raise RuntimeError("No EveType found for ProgramItemFactory.")
+            raise RuntimeError("No EveType found for ContractItemFactory.")
         return obj
 
 
@@ -279,12 +295,17 @@ class TrackingFactory(factory.django.DjangoModelFactory):
     taxes = factory.fuzzy.FuzzyInteger(1_000_000, 5_000_000)
     net_price = factory.fuzzy.FuzzyInteger(1_000_000, 100_000_000)
     hauling_cost = factory.fuzzy.FuzzyInteger(1_000_000, 5_000_000)
-    tracking_number = 5  # what is this?
     created_at = factory.fuzzy.FuzzyDateTime(now() - dt.timedelta(days=3))
 
     @factory.lazy_attribute
     def tracking_number(self):
         return "aa-bbp-" + fake.uuid4()[:6].upper()
+
+
+class AnonymousTrackingFactory(TrackingFactory):
+    """Tracking created by an anonymous (unauthenticated) public user."""
+
+    issuer_user = None
 
 
 class TrackingItemFactory(factory.django.DjangoModelFactory):
@@ -299,7 +320,7 @@ class TrackingItemFactory(factory.django.DjangoModelFactory):
     def eve_type(self):
         obj = random_eve_type()
         if not obj:
-            raise RuntimeError("No EveType found for ProgramItemFactory.")
+            raise RuntimeError("No EveType found for TrackingItemFactory.")
         return obj
 
 
@@ -308,3 +329,101 @@ class UserSettingsFactory(factory.django.DjangoModelFactory):
         model = UserSettings
 
     user = factory.SubFactory(UserIssuerFactory)
+
+
+# ---------------------------------------------------------------------------
+# Reverse buyback factories
+# ---------------------------------------------------------------------------
+
+
+class HangarDivisionFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = HangarDivision
+
+    owner = factory.SubFactory(OwnerFactory)
+    division_id = factory.Sequence(lambda n: (n % 7) + 1)
+    name = factory.Faker("word")
+
+
+class ReverseProgramFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = ReverseProgram
+
+    name = factory.Faker("sentence")
+    owner = factory.SubFactory(OwnerFactory)
+    is_public = False
+    markup = 0
+    price_type = "Sell"
+    hangar_division = factory.SubFactory(HangarDivisionFactory)
+
+    @factory.post_generation
+    def location(self, create, extracted, **kwargs):
+        if not create:
+            return
+        if extracted:
+            for obj in extracted:
+                self.location.add(obj)
+        else:
+            obj = LocationWithStructureFactory(owner=self.owner)
+            self.location.add(obj)
+
+    @factory.lazy_attribute
+    def hangar_division(self):
+        return HangarDivisionFactory(owner=self.owner)
+
+
+class PublicReverseProgramFactory(ReverseProgramFactory):
+    """Reverse program with is_public=True."""
+
+    is_public = True
+
+
+class HangarStockFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = HangarStock
+
+    program = factory.SubFactory(ReverseProgramFactory)
+    quantity = factory.fuzzy.FuzzyInteger(1, 1_000)
+
+    @factory.lazy_attribute
+    def eve_type(self):
+        obj = random_eve_type()
+        if not obj:
+            raise RuntimeError("No EveType found for HangarStockFactory.")
+        return obj
+
+
+class ReverseTrackingFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = ReverseTracking
+
+    program = factory.SubFactory(ReverseProgramFactory)
+    issuer_user = factory.SubFactory(UserIssuerFactory)
+    net_price = factory.fuzzy.FuzzyInteger(1_000_000, 100_000_000)
+    created_at = factory.fuzzy.FuzzyDateTime(now() - dt.timedelta(days=3))
+
+    @factory.lazy_attribute
+    def tracking_number(self):
+        return "aa-bbp-R-" + fake.uuid4()[:6].upper()
+
+
+class AnonymousReverseTrackingFactory(ReverseTrackingFactory):
+    """ReverseTracking created by an anonymous (unauthenticated) public user."""
+
+    issuer_user = None
+
+
+class ReverseTrackingItemFactory(factory.django.DjangoModelFactory):
+    class Meta:
+        model = ReverseTrackingItem
+
+    tracking = factory.SubFactory(ReverseTrackingFactory)
+    buy_value = factory.fuzzy.FuzzyInteger(1_000_000, 100_000_000)
+    quantity = factory.fuzzy.FuzzyInteger(1, 999)
+
+    @factory.lazy_attribute
+    def eve_type(self):
+        obj = random_eve_type()
+        if not obj:
+            raise RuntimeError("No EveType found for ReverseTrackingItemFactory.")
+        return obj

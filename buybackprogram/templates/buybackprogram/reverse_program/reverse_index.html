@@ -39,7 +39,7 @@
                 {% else %}
                     <td>{{ program.owner.character.character }}</td>
                 {% endif %}
-                +     <td>
+                <td>
                 {% for setting in program|reverse_program_setting %}
                     <i style="color: {{ setting.color }};" class="fas {{ setting.icon }}" title="{{ setting.message }}"></i>
                 {% endfor %}

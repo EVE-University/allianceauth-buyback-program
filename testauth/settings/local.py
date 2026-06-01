@@ -26,6 +26,8 @@ DEBUG = False
 # Add any additional apps to this list.
 INSTALLED_APPS += ["buybackprogram", "eveuniverse"]
 
+APPS_WITH_PUBLIC_VIEWS = ["buybackprogram"]
+
 # Enter credentials to use MySQL/MariaDB. Comment out to use sqlite3
 """
 DATABASES['default'] = {
@@ -71,3 +73,6 @@ DEFAULT_FROM_EMAIL = ""
 # workarounds to suppress warnings
 LOGGING = None
 STATICFILES_DIRS = []
+INSTALLED_APPS += ["sri"]
+SRI_ENABLED = False
+STATIC_ROOT = "/var/www/myauth/static/"
