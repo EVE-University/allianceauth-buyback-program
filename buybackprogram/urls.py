@@ -154,4 +154,9 @@ urlpatterns = [
         programs.hangar_division_autocomplete,
         name="hangar_division_autocomplete",
     ),
+    path(
+        "wallet_autocomplete/",
+        programs.wallet_autocomplete,
+        name="wallet_autocomplete",
+    ),
 ]

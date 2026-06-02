@@ -5,15 +5,22 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0026_hangardivision_reverseprogram_hangar_division'),
+        ("buybackprogram", "0026_hangardivision_reverseprogram_hangar_division"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='reverseprogram',
-            name='markup',
-            field=models.IntegerField(default=0, help_text='Markup percentage added on top of the base price. May also be negative.', validators=[django.core.validators.MaxValueValidator(100), django.core.validators.MinValueValidator(-100)], verbose_name='Sell markup %'),
+            model_name="reverseprogram",
+            name="markup",
+            field=models.IntegerField(
+                default=0,
+                help_text="Markup percentage added on top of the base price. May also be negative.",
+                validators=[
+                    django.core.validators.MaxValueValidator(100),
+                    django.core.validators.MinValueValidator(-100),
+                ],
+                verbose_name="Sell markup %",
+            ),
         ),
     ]

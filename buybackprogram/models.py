@@ -272,6 +272,9 @@ class Owner(models.Model):
             )
 
             for contract in untracked_contracts:
+                # Skip contracts that are already finished or rejected
+                if contract.get("status") in ["finished", "deleted", "rejected"]:
+                    continue
                 if BUYBACKPROGRAM_TRACKING_PREFILL in contract["title"]:
                     try:
                         tracking = Tracking.objects.get(
@@ -316,15 +319,17 @@ class Owner(models.Model):
                             "Found matching reverse tracking for: %s"
                             % tracking.tracking_number
                         )
-                        self._process_reverse_contract(contract, tracking)
+                        self._process_reverse_contract(contract, tracking, token)
                         break
 
-    def _process_reverse_contract(self, contract, tracking):
-        """Links an ESI contract to a ReverseTracking object"""
+    def _process_reverse_contract(self, contract, tracking, token):
+        """Links an ESI contract to a ReverseTracking object and fetches its items."""
         try:
             contract_obj = Contract.objects.get(contract_id=contract["contract_id"])
+            is_new_contract = False
         except Contract.DoesNotExist:
             contract_obj = Contract()
+            is_new_contract = True
 
         contract_obj.contract_id = contract["contract_id"]
         contract_obj.issuer_id = contract.get("issuer_id")
@@ -354,6 +359,84 @@ class Owner(models.Model):
             "Linked reverse contract %s to tracking %s"
             % (contract_obj.contract_id, tracking.tracking_number)
         )
+
+        # Fetch contract items (what the player put in "I will receive")
+        character_id = self.character.character.character_id
+        corporation_id = self.character.character.corporation_id
+
+        try:
+            if not contract.get("is_corporation"):
+                raw_items = esi.client.Contracts.GetCharactersCharacterIdContractsContractIdItems(
+                    character_id=character_id,
+                    contract_id=contract["contract_id"],
+                    token=token,
+                ).results()
+            else:
+                raw_items = esi.client.Contracts.GetCorporationsCorporationIdContractsContractIdItems(
+                    corporation_id=corporation_id,
+                    contract_id=contract["contract_id"],
+                    token=token,
+                ).results()
+
+            logger.error(
+                f"DEBUG reverse items raw: type={type(raw_items)}, count={len(raw_items) if hasattr(raw_items, '__len__') else 'unknown'}"
+            )
+            if raw_items:
+                logger.error(f"DEBUG first item: {raw_items[0]}")
+
+            contract_items = []
+            for item in raw_items:
+                try:
+                    contract_items.append(dict(item))
+                except (TypeError, AttributeError):
+                    contract_items.append(item.model_dump())
+
+            logger.error(f"DEBUG contract_items after conversion: {contract_items}")
+
+        except Exception as e:
+            if "304" in str(e) or "HTTPNotModified" in str(e):
+                logger.debug(
+                    f"ESI returned 304 for items in reverse contract {contract['contract_id']}. Skipping."
+                )
+            else:
+                logger.error(
+                    f"Error fetching items for reverse contract {contract['contract_id']}: {e}"
+                )
+            contract_items = []
+
+        # Create ContractItem records so notifications can compare them
+        if contract_items:
+            ContractItem.objects.filter(contract=contract_obj).delete()
+            objs = []
+            for item_data in contract_items:
+                try:
+                    itm, _ = EveType.objects.get_or_create_esi(id=item_data["type_id"])
+                    objs.append(
+                        ContractItem(
+                            contract=contract_obj,
+                            eve_type=itm,
+                            quantity=item_data["quantity"],
+                        )
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"Error creating ContractItem for reverse contract: {e}"
+                    )
+
+            try:
+                ContractItem.objects.bulk_create(objs)
+                logger.debug(
+                    "Created %s items for reverse contract %s"
+                    % (len(objs), contract_obj.contract_id)
+                )
+            except Error as e:
+                logger.error(
+                    "Error bulk creating items for reverse contract %s: %s"
+                    % (contract_obj.contract_id, e)
+                )
+
+        if is_new_contract:
+            self._set_reverse_contract_notifications(tracking, contract_obj)
 
     def update_hangar_divisions_esi(self, token):
         """Fetches corporation hangar division names from ESI and updates the cache."""
@@ -502,11 +585,12 @@ class Owner(models.Model):
 
         # Update HangarStock for each reverse program
         for program in reverse_programs:
-            program_location_ids = set(
-                program.location.values_list("structure_id", flat=True).exclude(
-                    structure_id__isnull=True
-                )
-            )
+            program_location_ids = set()
+            for loc in program.location.all():
+                if loc.asset_location_id:
+                    program_location_ids.add(loc.asset_location_id)
+                elif loc.structure_id:
+                    program_location_ids.add(loc.structure_id)
 
             division_flag = (
                 program.hangar_division.location_flag
@@ -521,6 +605,24 @@ class Owner(models.Model):
                 "Program location IDs: %s, division flag: %s"
                 % (program_location_ids, division_flag)
             )
+
+            # Auto-discover asset_location_id if not set and structure_id has no match
+            for loc in program.location.all():
+                if not loc.asset_location_id and loc.structure_id:
+                    if (loc.structure_id, division_flag) not in location_stock:
+                        # Look for any location with the correct division flag
+                        # that is close to the structure_id (same ID range)
+                        for asset_loc_id, asset_flag in location_stock.keys():
+                            if asset_flag == division_flag:
+                                logger.debug(
+                                    "Auto-discovered asset_location_id %s for structure %s"
+                                    % (asset_loc_id, loc.structure_id)
+                                )
+                                loc.asset_location_id = asset_loc_id
+                                loc.save()
+                                program_location_ids.discard(loc.structure_id)
+                                program_location_ids.add(asset_loc_id)
+                                break
 
             # Merge stock across all matching locations for this program
             merged_stock = {}
@@ -1471,6 +1573,150 @@ class Owner(models.Model):
                 "Error adding items for contract %s: %s" % (contract.contract_id, e)
             )
 
+    def _set_reverse_contract_notifications(self, tracking, contract):
+        """Set notification icons on a reverse buyback contract."""
+        notes = []
+
+        # --- Price check ---
+        # contract.price stores the 'reward' field (what player pays)
+        tracking_price = math.trunc(tracking.net_price)
+        contract_price = math.trunc(contract.price)
+
+        if tracking_price >= 0 and tracking_price != contract_price:
+            if contract_price < tracking_price:
+                note = ContractNotification(
+                    contract=contract,
+                    icon="fa-dollar-sign",
+                    color="orange",
+                    header="Low payment",
+                    message="Player is paying less than the calculated price for this request.",
+                )
+            else:
+                note = ContractNotification(
+                    contract=contract,
+                    icon="fa-dollar-sign",
+                    color="green",
+                    header="High payment",
+                    message="Player is paying more than the calculated price for this request.",
+                )
+            notes.append(note)
+
+        # --- Item check ---
+        # ReverseTrackingItem = what player requested
+        # ContractItem = what player put in "I will receive"
+        tracking_items = list(
+            ReverseTrackingItem.objects.filter(tracking=tracking)
+            .values("eve_type", "quantity")
+            .order_by("eve_type", "quantity")
+        )
+
+        contract_items = list(
+            ContractItem.objects.filter(contract=contract)
+            .values("eve_type", "quantity")
+            .order_by("eve_type", "quantity")
+        )
+
+        logger.error(f"DEBUG item compare — tracking: {tracking_items}")
+        logger.error(f"DEBUG item compare — contract: {contract_items}")
+
+        if tracking_items != contract_items:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-unlink",
+                color="red",
+                header="Item mismatch",
+                message="Items in the contract do not match the requested items from the tracking number.",
+            )
+            notes.append(note)
+
+        # --- Location check ---
+        structure_ids = (
+            ReverseProgram.objects.filter(pk=tracking.program.id)
+            .values_list("location__structure_id", flat=True)
+            .exclude(location__structure_id__isnull=True)
+        )
+
+        if structure_ids and contract.start_location_id not in structure_ids:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-compass",
+                color="red",
+                header="Location mismatch",
+                message="Contract location does not match the reverse program location.",
+            )
+            notes.append(note)
+
+        # --- Assignee check ---
+        corporations = CharacterOwnership.objects.filter(
+            user=tracking.program.owner.user
+        ).values_list("character__corporation_id", flat=True)
+
+        if contract.assignee_id in corporations and not tracking.program.is_corporation:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-home",
+                color="orange",
+                header="Receiver mismatch",
+                message="Contract is assigned to the corporation instead of the manager character.",
+            )
+            notes.append(note)
+
+        if contract.assignee_id not in corporations and tracking.program.is_corporation:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-user",
+                color="orange",
+                header="Receiver mismatch",
+                message="Contract is assigned to the character instead of the corporation.",
+            )
+            notes.append(note)
+
+        # --- Title check ---
+        if tracking.tracking_number not in contract.title:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-exclamation",
+                color="orange",
+                header="Title variation",
+                message="Contract title does not match the tracking number. Expected: '%s', got: '%s'"
+                % (tracking.tracking_number, contract.title),
+            )
+            notes.append(note)
+
+        # --- Additional notes ---
+        if tracking.additional_notes:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-info-circle",
+                color="#17a2b8",
+                header="Note from buyer",
+                message="%s" % tracking.additional_notes,
+            )
+            notes.append(note)
+
+        # --- Public submission ---
+        if tracking.issuer_user is None:
+            note = ContractNotification(
+                contract=contract,
+                icon="fa-globe",
+                color="cornflowerblue",
+                header="Public submission",
+                message="This request was submitted by an unauthenticated public user.",
+            )
+            notes.append(note)
+
+        try:
+            ContractNotification.objects.bulk_create(notes)
+            logger.debug(
+                "Successfully added reverse contract notifications for contract %s"
+                % contract.contract_id
+            )
+        except Error as e:
+            logger.error(
+                "Error adding reverse contract notifications for contract %s: %s"
+                % (contract.contract_id, e)
+            )
+
     def token(self, scopes=None) -> Tuple[Token, int]:
         """returns a valid Token for the owner"""
         token = None
@@ -1558,6 +1804,14 @@ class Location(models.Model):
         blank=True,
         null=True,
         help_text="The ID for the structure you wish to accept the contracts at. If left empty the program statistics page will not track if the contract is actually made at the correct structure or not. To get the ID for the structure see readme for getting structure IDs",
+    )
+
+    asset_location_id = models.BigIntegerField(
+        verbose_name="Asset system location ID",
+        default=None,
+        blank=True,
+        null=True,
+        help_text="The ESI asset system location ID for this structure. Differs from Structure ID on some structures. Leave blank to use Structure ID.",
     )
 
     def __str__(self):

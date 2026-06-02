@@ -4,7 +4,7 @@
 {% load django_bootstrap5 %}
 {% load static %}
 
-{% block body %}
+{% block details %}
 
 {% if selected_items %}
 
@@ -69,7 +69,7 @@
                 {% for item in selected_items %}
                 <tr>
                     <td>
-                        {{ item.name }}
+                        <img src="https://images.evetech.net/types/{{ item.type_id }}/icon?size=32" style="height:28px;border-radius:4px;margin-right:6px;" alt="{{ item.name }}">{{ item.name }}
                         <button class="btn btn-sm btn-outline-secondary ms-1 py-0 px-1"
                                 onclick="copyValue('{{ item.name }}')"
                                 title="{% trans 'Copy item name' %}">
@@ -248,7 +248,7 @@ function renderStockTable() {
     filtered.forEach(item => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${item.name}</td>
+            <td><img src="https://images.evetech.net/types/${item.type_id}/icon?size=32" style="height:28px;border-radius:4px;margin-right:6px;">${item.name}</td>
             <td>${item.group}</td>
             <td>${item.available.toLocaleString()}</td>
             <td>${formatNumber(item.unit_price)}</td>
@@ -312,7 +312,7 @@ function renderCart() {
         grandTotal += total;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-            <td>${item.name}</td>
+            <td><img src="https://images.evetech.net/types/${item.type_id}/icon?size=32" style="height:28px;border-radius:4px;margin-right:6px;">${item.name}</td>
             <td>
                 <input type="number" class="form-control form-control-sm" style="width:90px;"
                     min="1" max="${item.available}" value="${item.quantity}"

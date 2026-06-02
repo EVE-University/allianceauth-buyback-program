@@ -17,6 +17,38 @@
 {% endblock %}
 
 {% block extra_javascript %}
+<script>
+const walletUrl = "{% url 'buybackprogram:wallet_autocomplete' %}";
+function loadWallets(ownerId, selectedId) {
+    const walletSelect = document.getElementById('id_wallet');
+    if (!walletSelect) return;
+    walletSelect.innerHTML = '<option value="">---------</option>';
+    if (!ownerId) return;
+    fetch(walletUrl + '?owner_id=' + ownerId)
+        .then(r => r.json())
+        .then(data => {
+            data.forEach(w => {
+                const opt = document.createElement('option');
+                opt.value = w.id;
+                opt.textContent = w.name;
+                if (selectedId && w.id == selectedId) opt.selected = true;
+                walletSelect.appendChild(opt);
+            });
+        })
+        .catch(err => console.error('Wallet fetch error:', err));
+}
+document.addEventListener('DOMContentLoaded', function () {
+    const ownerSelect = document.getElementById('id_owner');
+    if (!ownerSelect) return;
+    const currentWallet = document.getElementById('id_wallet')?.value;
+    ownerSelect.addEventListener('change', function () {
+        loadWallets(this.value, null);
+    });
+    if (ownerSelect.value) {
+        loadWallets(ownerSelect.value, currentWallet);
+    }
+});
+</script>
 {% endblock %}
 
 {% block extra_css %}

@@ -21,6 +21,7 @@ from buybackprogram.models import (
     Owner,
     Program,
     ReverseProgram,
+    WalletDivision,
 )
 from buybackprogram.tasks import (
     update_contracts_for_owner,
@@ -589,4 +590,19 @@ def hangar_division_autocomplete(request):
             owner__user=request.user,
         )
     data = [{"id": h.id, "name": h.name} for h in hangars]
+    return JsonResponse(data, safe=False)
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def wallet_autocomplete(request):
+    owner_id = request.GET.get("owner_id")
+    if request.user.has_perm("buybackprogram.manage_all_programs"):
+        wallets = WalletDivision.objects.filter(owner_id=owner_id)
+    else:
+        wallets = WalletDivision.objects.filter(
+            owner_id=owner_id,
+            owner__user=request.user,
+        )
+    data = [{"id": w.id, "name": str(w)} for w in wallets]
     return JsonResponse(data, safe=False)
