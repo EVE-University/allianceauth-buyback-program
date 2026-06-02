@@ -161,7 +161,10 @@ class Owner(models.Model):
                 try:
                     wallets = divisions_res.wallet
                 except AttributeError:
-                    wallets = divisions_res.get("wallet", [])
+                    try:
+                        wallets = divisions_res.model_dump().get("wallet", [])
+                    except AttributeError:
+                        wallets = []
 
                 for w in wallets:
                     try:
@@ -326,9 +329,12 @@ class Owner(models.Model):
         contract_obj.contract_id = contract["contract_id"]
         contract_obj.issuer_id = contract.get("issuer_id")
         contract_obj.assignee_id = contract.get("assignee_id")
+        contract_obj.availability = contract.get("availability", "public")
+        contract_obj.for_corporation = contract.get("for_corporation", False)
+        contract_obj.issuer_corporation_id = contract.get("issuer_corporation_id", 0)
         contract_obj.status = contract.get("status")
         contract_obj.title = contract.get("title")
-        contract_obj.price = contract.get("price", 0)
+        contract_obj.price = contract.get("reward") or contract.get("price", 0)
         contract_obj.date_issued = contract.get("date_issued")
         contract_obj.date_expired = contract.get("date_expired")
         contract_obj.date_completed = contract.get("date_completed")
@@ -360,12 +366,34 @@ class Owner(models.Model):
                 ).results()
             )
 
+            # .results() returns a list wrapping the response object — unwrap it
+            if isinstance(divisions_res, list):
+                divisions_res = divisions_res[0] if divisions_res else None
+
+            if not divisions_res:
+                logger.debug(f"No division data returned for {self.corporation}")
+                return
+
             try:
                 hangars = divisions_res.hangar
             except AttributeError:
-                hangars = divisions_res.get("hangar", [])
+                try:
+                    hangars = divisions_res.model_dump().get("hangar", [])
+                except AttributeError:
+                    hangars = []
+
+            try:
+                hangars = divisions_res.hangar
+            except AttributeError:
+                try:
+                    hangars = divisions_res.model_dump().get("hangar", [])
+                except AttributeError:
+                    hangars = []
 
             for h in hangars:
+                logger.error(
+                    f"DEBUG hangar division raw: type={type(h)}, repr={repr(h)}"
+                )
                 try:
                     div = h.division
                     name = getattr(h, "name", None)
@@ -379,7 +407,16 @@ class Owner(models.Model):
                 if not div:
                     continue
 
-                default_name = "Main Hangar" if div == 1 else f"Hangar Division {div}"
+                DIVISION_DEFAULTS = {
+                    1: "1st Division",
+                    2: "2nd Division",
+                    3: "3rd Division",
+                    4: "4th Division",
+                    5: "5th Division",
+                    6: "6th Division",
+                    7: "7th Division",
+                }
+                default_name = DIVISION_DEFAULTS.get(div, f"Division {div}")
                 HangarDivision.objects.update_or_create(
                     owner=self,
                     division_id=div,
@@ -418,8 +455,25 @@ class Owner(models.Model):
                 token=token,
             ).results()
         except Exception as e:
-            logger.error("Error fetching assets for %s: %s" % (self.corporation, e))
+            if "304" in str(e) or "HTTPNotModified" in str(e):
+                logger.debug(
+                    "Assets for %s not modified (304). Skipping." % self.corporation
+                )
+            else:
+                logger.error("Error fetching assets for %s: %s" % (self.corporation, e))
             return
+
+        # Only include items sitting directly in a hangar division
+        # Items in containers/ships/space use different flags
+        HANGAR_FLAGS = {
+            "Hangar",
+            "CorpSAG1",
+            "CorpSAG2",
+            "CorpSAG3",
+            "CorpSAG4",
+            "CorpSAG5",
+            "CorpSAG6",
+        }
 
         # Build a map of {(location_id, location_flag): {type_id: quantity}}
         location_stock = {}
@@ -434,6 +488,10 @@ class Owner(models.Model):
                 type_id = asset["type_id"]
                 quantity = asset["quantity"]
                 location_flag = asset["location_flag"]
+
+            # Skip items not directly in a hangar division
+            if location_flag not in HANGAR_FLAGS:
+                continue
 
             key = (location_id, location_flag)
             if key not in location_stock:
@@ -2062,13 +2120,12 @@ class StaticItemPrice(models.Model):
 
 class HangarDivision(models.Model):
     LOCATION_FLAGS = {
-        1: "Hangar",
-        2: "CorpSAG1",
-        3: "CorpSAG2",
-        4: "CorpSAG3",
-        5: "CorpSAG4",
-        6: "CorpSAG5",
-        7: "CorpSAG6",
+        1: "CorpSAG1",
+        2: "CorpSAG2",
+        3: "CorpSAG3",
+        4: "CorpSAG4",
+        5: "CorpSAG5",
+        6: "CorpSAG6",
     }
     owner = models.ForeignKey(Owner, on_delete=models.CASCADE, related_name="hangars")
     division_id = models.IntegerField()
@@ -2138,8 +2195,8 @@ class ReverseProgram(models.Model):
     markup = models.IntegerField(
         verbose_name="Sell markup %",
         default=0,
-        validators=[MaxValueValidator(100), MinValueValidator(0)],
-        help_text="Markup percentage added on top of the base price.",
+        validators=[MaxValueValidator(100), MinValueValidator(-100)],
+        help_text="Markup percentage added on top of the base price. May also be negative.",
     )
 
     is_public = models.BooleanField(

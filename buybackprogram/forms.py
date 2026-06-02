@@ -260,15 +260,24 @@ class ReverseProgramForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
-
         super(ReverseProgramForm, self).__init__(*args, **kwargs)
-        self.fields["owner"].queryset = Owner.objects.filter(user=self.user)
-        self.fields["location"].queryset = Location.objects.filter(
-            owner__user=self.user
+
+        is_admin = self.user and self.user.has_perm(
+            "buybackprogram.manage_all_programs"
         )
-        self.fields["hangar_division"].queryset = HangarDivision.objects.filter(
-            owner__user=self.user
-        )
+
+        if is_admin:
+            self.fields["owner"].queryset = Owner.objects.all()
+            self.fields["location"].queryset = Location.objects.all()
+            self.fields["hangar_division"].queryset = HangarDivision.objects.all()
+        else:
+            self.fields["owner"].queryset = Owner.objects.filter(user=self.user)
+            self.fields["location"].queryset = Location.objects.filter(
+                owner__user=self.user
+            )
+            self.fields["hangar_division"].queryset = HangarDivision.objects.filter(
+                owner__user=self.user
+            )
 
 
 class ReverseCalculatorForm(forms.Form):

@@ -12,14 +12,24 @@
     <div class="card-header">{% trans "Request Summary" %}</div>
     <div class="card-body">
         <p class="mb-1">
-            <strong>{% trans "Total you will pay:" %}</strong>
-            {{ contract_net_total|floatformat:2|intcomma }} ISK
+            <strong>{% trans "Availability:" %}</strong>
+            <span id="owner-name">{% if program.is_corporation %}{{ program.owner.corporation }}{% else %}{{ program.owner.character.character }}{% endif %}</span>
+            <button class="btn btn-sm btn-light ms-2" onclick="copyText('owner-name')">
+                <i class="fas fa-copy"></i> {% trans "Copy" %}
+            </button>
+        </p>
+        <p class="mb-1">
+            <strong>{% trans "I will pay:" %}</strong>
+            <span id="total-price">{{ contract_net_total|floatformat:0 }}</span> ISK
+            <button class="btn btn-sm btn-light ms-2" onclick="copyText('total-price')">
+                <i class="fas fa-copy"></i> {% trans "Copy" %}
+            </button>
         </p>
         {% if tracking_number %}
         <p class="mb-1">
             <strong>{% trans "Tracking number:" %}</strong>
             <span id="tracking-number" style="font-family: monospace;">{{ tracking_number }}</span>
-            <button id="copy-btn" class="btn btn-sm btn-light ms-2">
+            <button class="btn btn-sm btn-light ms-2" onclick="copyText('tracking-number')">
                 <i class="fas fa-copy"></i> {% trans "Copy" %}
             </button>
         </p>
@@ -58,7 +68,14 @@
             <tbody>
                 {% for item in selected_items %}
                 <tr>
-                    <td>{{ item.name }}</td>
+                    <td>
+                        {{ item.name }}
+                        <button class="btn btn-sm btn-outline-secondary ms-1 py-0 px-1"
+                                onclick="copyValue('{{ item.name }}')"
+                                title="{% trans 'Copy item name' %}">
+                            <i class="fas fa-copy" style="font-size:0.7rem;"></i>
+                        </button>
+                    </td>
                     <td>{{ item.quantity|intcomma }}</td>
                     <td>{{ item.unit_price|floatformat:2|intcomma }} ISK</td>
                     <td>{{ item.total_price|floatformat:2|intcomma }} ISK</td>
@@ -177,6 +194,25 @@
 const stockData = {{ stock_data_json|safe }};
 let cart = {};
 
+function copyText(elementId) {
+    const text = document.getElementById(elementId).innerText.trim();
+    copyValue(text);
+}
+
+function copyValue(text) {
+    navigator.clipboard.writeText(text).catch(() => {
+        // Fallback for older browsers
+        const tmp = document.createElement('textarea');
+        tmp.value = text;
+        tmp.style.position = 'absolute';
+        tmp.style.left = '-9999px';
+        document.body.appendChild(tmp);
+        tmp.select();
+        document.execCommand('copy');
+        document.body.removeChild(tmp);
+    });
+}
+
 function formatNumber(n) {
     return n.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
 }
@@ -257,7 +293,6 @@ function removeFromCart(typeId) {
 
 function renderCart() {
     const tbody = document.getElementById('cart-body');
-    const emptyRow = document.getElementById('cart-empty-row');
     const keys = Object.keys(cart);
 
     tbody.innerHTML = '';
@@ -296,7 +331,6 @@ function renderCart() {
     document.getElementById('cart-total').textContent = formatNumber(grandTotal) + ' ISK';
     document.getElementById('submit-btn').disabled = false;
 
-    // Update hidden input for form submission
     const payload = Object.values(cart).map(i => ({type_id: i.type_id, quantity: i.quantity}));
     document.getElementById('selected-items-input').value = JSON.stringify(payload);
 }

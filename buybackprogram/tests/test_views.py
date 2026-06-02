@@ -11,7 +11,6 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from .testdata.factories import (
-    LocationFactory,
     OwnerFactory,
     ProgramFactory,
     PublicProgramFactory,
@@ -103,14 +102,18 @@ class TestCalculateViewPublicProgram(TestCase):
     def test_anonymous_can_access_calculate_for_public_program(self):
         program = PublicProgramFactory()
         response = self.client.get(
-            reverse("buybackprogram:program_calculate", kwargs={"program_pk": program.pk})
+            reverse(
+                "buybackprogram:program_calculate", kwargs={"program_pk": program.pk}
+            )
         )
         self.assertTrue(was_not_redirected_to_login(response))
 
     def test_anonymous_redirected_for_private_program(self):
         program = ProgramFactory(is_public=False)
         response = self.client.get(
-            reverse("buybackprogram:program_calculate", kwargs={"program_pk": program.pk})
+            reverse(
+                "buybackprogram:program_calculate", kwargs={"program_pk": program.pk}
+            )
         )
         # Should redirect to buybackprogram:index, not login
         self.assertIn(response.status_code, (301, 302))
@@ -141,7 +144,9 @@ class TestCalculateViewAuthenticated(TestCase):
     def test_authenticated_can_access_calculate_for_private_program(self):
         program = ProgramFactory(is_public=False)
         response = self.client.get(
-            reverse("buybackprogram:program_calculate", kwargs={"program_pk": program.pk})
+            reverse(
+                "buybackprogram:program_calculate", kwargs={"program_pk": program.pk}
+            )
         )
         self.assertTrue(was_not_redirected_to_login(response))
 
@@ -168,7 +173,10 @@ class TestReverseIndexView(TestCase):
         self.assertTrue(was_not_redirected_to_login(response))
 
     def test_anonymous_sees_only_public_reverse_programs(self):
-        from .testdata.factories import PublicReverseProgramFactory, ReverseProgramFactory
+        from .testdata.factories import (
+            PublicReverseProgramFactory,
+            ReverseProgramFactory,
+        )
 
         public = PublicReverseProgramFactory()
         private = ReverseProgramFactory(is_public=False)

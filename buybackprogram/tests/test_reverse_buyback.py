@@ -25,7 +25,6 @@ from .testdata.factories import (
     OwnerFactory,
     PublicReverseProgramFactory,
     ReverseProgramFactory,
-    ReverseTrackingFactory,
     UserIssuerFactory,
     UserProjectManagerFactory,
 )
@@ -98,8 +97,8 @@ class TestUpdateHangarDivisionsEsi(NoSocketsTestCase):
 
     def test_creates_hangar_divisions_from_esi(self, mock_esi):
         owner = OwnerFactory()
-        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = (
-            self._make_divisions_response({1: "Minerals", 2: "Ships", 3: ""})
+        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = self._make_divisions_response(
+            {1: "Minerals", 2: "Ships", 3: ""}
         )
         owner.update_hangar_divisions_esi(token=self._make_token())
         self.assertEqual(HangarDivision.objects.filter(owner=owner).count(), 3)
@@ -108,8 +107,8 @@ class TestUpdateHangarDivisionsEsi(NoSocketsTestCase):
 
     def test_unnamed_division_gets_default_name(self, mock_esi):
         owner = OwnerFactory()
-        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = (
-            self._make_divisions_response({2: ""})
+        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = self._make_divisions_response(
+            {2: ""}
         )
         owner.update_hangar_divisions_esi(token=self._make_token())
         div2 = HangarDivision.objects.get(owner=owner, division_id=2)
@@ -117,8 +116,8 @@ class TestUpdateHangarDivisionsEsi(NoSocketsTestCase):
 
     def test_division_1_unnamed_gets_main_hangar_default(self, mock_esi):
         owner = OwnerFactory()
-        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = (
-            self._make_divisions_response({1: ""})
+        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = self._make_divisions_response(
+            {1: ""}
         )
         owner.update_hangar_divisions_esi(token=self._make_token())
         div1 = HangarDivision.objects.get(owner=owner, division_id=1)
@@ -127,8 +126,8 @@ class TestUpdateHangarDivisionsEsi(NoSocketsTestCase):
     def test_upserts_existing_division(self, mock_esi):
         owner = OwnerFactory()
         HangarDivisionFactory(owner=owner, division_id=1, name="Old Name")
-        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = (
-            self._make_divisions_response({1: "New Name"})
+        mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = self._make_divisions_response(
+            {1: "New Name"}
         )
         owner.update_hangar_divisions_esi(token=self._make_token())
         div1 = HangarDivision.objects.get(owner=owner, division_id=1)
@@ -251,7 +250,9 @@ class TestUpdateHangarEsi(NoSocketsTestCase):
         HangarStockFactory(program=program, eve_type=old_type, quantity=999)
 
         # ESI now returns no assets
-        mock_esi.client.Assets.GetCorporationsCorporationIdAssets.return_value.results.return_value = []
+        mock_esi.client.Assets.GetCorporationsCorporationIdAssets.return_value.results.return_value = (
+            []
+        )
 
         owner.update_hangar_esi(token=self._make_token())
 
@@ -395,9 +396,7 @@ class TestReverseProgramCalculateTracking(TestCase):
         buyback_data = response.context.get("buyback_data", [])
         if buyback_data:
             matched = [
-                item
-                for item in buyback_data
-                if item.get("type_id") == eve_type.id
+                item for item in buyback_data if item.get("type_id") == eve_type.id
             ]
             if matched:
                 self.assertLessEqual(matched[0]["quantity"], 5)
@@ -420,9 +419,7 @@ class TestReverseProgramCalculateTracking(TestCase):
         )
         self.assertNotEqual(response.status_code, 302)
         # No tracking should be created since no items were accepted
-        self.assertIsNone(
-            ReverseTracking.objects.filter(program=program).first()
-        )
+        self.assertIsNone(ReverseTracking.objects.filter(program=program).first())
 
     def test_empty_selection_creates_no_tracking(self):
         program = PublicReverseProgramFactory()

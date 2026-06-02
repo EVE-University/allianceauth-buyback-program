@@ -149,4 +149,9 @@ urlpatterns = [
         programs.manual_reverse_contract_sync,
         name="manual_reverse_contract_sync",
     ),
+    path(
+        "reverse/hangar_division_autocomplete/",
+        programs.hangar_division_autocomplete,
+        name="hangar_division_autocomplete",
+    ),
 ]

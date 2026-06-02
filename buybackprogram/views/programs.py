@@ -1,7 +1,7 @@
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils.html import format_html
@@ -15,7 +15,13 @@ from allianceauth.eveonline.models import EveCharacter, EveCorporationInfo
 from allianceauth.services.hooks import get_extension_logger
 
 from buybackprogram.forms import LocationForm, ProgramForm, ReverseProgramForm
-from buybackprogram.models import Location, Owner, Program, ReverseProgram
+from buybackprogram.models import (
+    HangarDivision,
+    Location,
+    Owner,
+    Program,
+    ReverseProgram,
+)
 from buybackprogram.tasks import (
     update_contracts_for_owner,
     update_hangar_divisions_for_owner,
@@ -569,3 +575,18 @@ def manual_reverse_contract_sync(request):
         messages_plus.warning(request, "No reverse programs found for your managers.")
 
     return redirect("buybackprogram:reverse_index")
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def hangar_division_autocomplete(request):
+    owner_id = request.GET.get("owner_id")
+    if request.user.has_perm("buybackprogram.manage_all_programs"):
+        hangars = HangarDivision.objects.filter(owner_id=owner_id)
+    else:
+        hangars = HangarDivision.objects.filter(
+            owner_id=owner_id,
+            owner__user=request.user,
+        )
+    data = [{"id": h.id, "name": h.name} for h in hangars]
+    return JsonResponse(data, safe=False)
