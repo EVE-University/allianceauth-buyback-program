@@ -7,7 +7,7 @@ name = "aa-buybackprogram"
 dynamic = ["version", "description"]
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.8"
+requires-python = ">=3.10"
 authors = [{ name = "Ikarus Cesaille", email = "contact@eve-linknet.com" }]
 classifiers = [
     "Environment :: Web Environment",
@@ -26,7 +26,7 @@ classifiers = [
 ]
 dependencies = [
     "allianceauth-app-utils>=1.18.0",
-    "allianceauth<6.0.0,>=5",
+    "allianceauth>=4.6.0,<6.0.0",
     "django-eveuniverse >= 2.0.0",
 ]
 

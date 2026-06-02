@@ -39,14 +39,15 @@ MODULE_PATH = "buybackprogram.models"
 
 
 class TestHangarDivisionLocationFlag(TestCase):
+    # Correct mapping: division 1 = CorpSAG1, division 6 = CorpSAG6
+    # (no Hangar flag for corp divisions in player structures)
     EXPECTED_FLAGS = {
-        1: "Hangar",
-        2: "CorpSAG1",
-        3: "CorpSAG2",
-        4: "CorpSAG3",
-        5: "CorpSAG4",
-        6: "CorpSAG5",
-        7: "CorpSAG6",
+        1: "CorpSAG1",
+        2: "CorpSAG2",
+        3: "CorpSAG3",
+        4: "CorpSAG4",
+        5: "CorpSAG5",
+        6: "CorpSAG6",
     }
 
     @classmethod
@@ -112,16 +113,16 @@ class TestUpdateHangarDivisionsEsi(NoSocketsTestCase):
         )
         owner.update_hangar_divisions_esi(token=self._make_token())
         div2 = HangarDivision.objects.get(owner=owner, division_id=2)
-        self.assertEqual(div2.name, "Hangar Division 2")
+        self.assertEqual(div2.name, "2nd Division")
 
-    def test_division_1_unnamed_gets_main_hangar_default(self, mock_esi):
+    def test_division_1_unnamed_gets_default_name(self, mock_esi):
         owner = OwnerFactory()
         mock_esi.client.Corporation.GetCorporationsCorporationIdDivisions.return_value.results.return_value = self._make_divisions_response(
             {1: ""}
         )
         owner.update_hangar_divisions_esi(token=self._make_token())
         div1 = HangarDivision.objects.get(owner=owner, division_id=1)
-        self.assertEqual(div1.name, "Main Hangar")
+        self.assertEqual(div1.name, "1st Division")
 
     def test_upserts_existing_division(self, mock_esi):
         owner = OwnerFactory()
@@ -177,12 +178,14 @@ class TestUpdateHangarEsi(NoSocketsTestCase):
 
         eve_type = EveType.objects.filter(published=True).first()
         owner = OwnerFactory()
+        # Division 1 = CorpSAG1 in the corrected mapping
         division = HangarDivisionFactory(owner=owner, division_id=1)
         location = LocationWithStructureFactory(owner=owner)
         program = ReverseProgramFactory(owner=owner, hangar_division=division)
         program.location.set([location])
 
-        asset = self._make_asset(eve_type.id, 500, location.structure_id, "Hangar")
+        # Use CorpSAG1 to match division 1
+        asset = self._make_asset(eve_type.id, 500, location.structure_id, "CorpSAG1")
         mock_esi.client.Assets.GetCorporationsCorporationIdAssets.return_value.results.return_value = [
             asset
         ]
@@ -198,13 +201,14 @@ class TestUpdateHangarEsi(NoSocketsTestCase):
 
         eve_type = EveType.objects.filter(published=True).first()
         owner = OwnerFactory()
-        division = HangarDivisionFactory(owner=owner, division_id=2)  # CorpSAG1
+        # Division 2 = CorpSAG2
+        division = HangarDivisionFactory(owner=owner, division_id=2)
         location = LocationWithStructureFactory(owner=owner)
         program = ReverseProgramFactory(owner=owner, hangar_division=division)
         program.location.set([location])
 
-        # Asset is in division 1 (Hangar), program expects division 2 (CorpSAG1)
-        asset = self._make_asset(eve_type.id, 100, location.structure_id, "Hangar")
+        # Asset is in CorpSAG1 (division 1), program expects CorpSAG2 (division 2)
+        asset = self._make_asset(eve_type.id, 100, location.structure_id, "CorpSAG1")
         mock_esi.client.Assets.GetCorporationsCorporationIdAssets.return_value.results.return_value = [
             asset
         ]
@@ -221,11 +225,15 @@ class TestUpdateHangarEsi(NoSocketsTestCase):
         owner = OwnerFactory()
         division = HangarDivisionFactory(owner=owner, division_id=1)
         location = LocationWithStructureFactory(owner=owner, structure_id=1111111111)
+        location.asset_location_id = (
+            1111111111  # prevent auto-discovery from matching wrong structure
+        )
+        location.save()
         program = ReverseProgramFactory(owner=owner, hangar_division=division)
         program.location.set([location])
 
         # Asset is at a different structure
-        asset = self._make_asset(eve_type.id, 100, 9999999999, "Hangar")
+        asset = self._make_asset(eve_type.id, 100, 9999999999, "CorpSAG1")
         mock_esi.client.Assets.GetCorporationsCorporationIdAssets.return_value.results.return_value = [
             asset
         ]
@@ -380,10 +388,10 @@ class TestReverseProgramCalculateTracking(TestCase):
 
         program = PublicReverseProgramFactory()
         eve_type = EveType.objects.filter(published=True).first()
-        HangarStockFactory(program=program, eve_type=eve_type, quantity=5)  # only 5
+        HangarStockFactory(program=program, eve_type=eve_type, quantity=5)
         ItemPricesFactory(eve_type=eve_type)
 
-        payload = [{"type_id": eve_type.id, "quantity": 100}]  # requesting 100
+        payload = [{"type_id": eve_type.id, "quantity": 100}]
         response = self.client.post(
             reverse(
                 "buybackprogram:reverse_program_calculate",
@@ -392,7 +400,6 @@ class TestReverseProgramCalculateTracking(TestCase):
             data={"selected_items": json.dumps(payload)},
         )
         self.assertNotEqual(response.status_code, 302)
-        # buyback_data in context should cap at 5
         buyback_data = response.context.get("buyback_data", [])
         if buyback_data:
             matched = [
@@ -405,7 +412,6 @@ class TestReverseProgramCalculateTracking(TestCase):
         from eveuniverse.models import EveType
 
         program = PublicReverseProgramFactory()
-        # No HangarStock created — item is out of stock
         eve_type = EveType.objects.filter(published=True).first()
         ItemPricesFactory(eve_type=eve_type)
 
@@ -418,7 +424,6 @@ class TestReverseProgramCalculateTracking(TestCase):
             data={"selected_items": json.dumps(payload)},
         )
         self.assertNotEqual(response.status_code, 302)
-        # No tracking should be created since no items were accepted
         self.assertIsNone(ReverseTracking.objects.filter(program=program).first())
 
     def test_empty_selection_creates_no_tracking(self):
@@ -468,14 +473,13 @@ class TestReverseProgramManagement(TestCase):
         self.assertNotEqual(response.status_code, 302)
 
     def test_manager_cannot_edit_other_managers_program(self):
-        other_program = ReverseProgramFactory()  # owned by another user
+        other_program = ReverseProgramFactory()
         response = self.client.get(
             reverse(
                 "buybackprogram:reverse_program_edit",
                 kwargs={"program_pk": other_program.pk},
             )
         )
-        # Should redirect — no permission
         self.assertNotEqual(response.status_code, 200)
 
     def test_manager_can_delete_own_reverse_program(self):

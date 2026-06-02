@@ -6,31 +6,55 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0028_location_asset_location_id'),
-        ('eveuniverse', '0012_alter_evebloodline_eve_ship_type'),
+        ("buybackprogram", "0028_location_asset_location_id"),
+        ("eveuniverse", "0012_alter_evebloodline_eve_ship_type"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='programitem',
-            name='market_group',
-            field=models.ForeignKey(blank=True, help_text='Select a market group for special tax', null=True, on_delete=django.db.models.deletion.CASCADE, to='eveuniverse.evemarketgroup'),
+            model_name="programitem",
+            name="market_group",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="Select a market group for special tax",
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                to="eveuniverse.evemarketgroup",
+            ),
         ),
         migrations.AlterField(
-            model_name='programitem',
-            name='disallow_item',
-            field=models.BooleanField(default=False, help_text='Disallow this item or market group from the program.', verbose_name='Disallow item in program'),
+            model_name="programitem",
+            name="disallow_item",
+            field=models.BooleanField(
+                default=False,
+                help_text="Disallow this item or market group from the program.",
+                verbose_name="Disallow item in program",
+            ),
         ),
         migrations.AlterField(
-            model_name='programitem',
-            name='item_tax',
-            field=models.IntegerField(default=0, help_text='How much do you want to adjust the default tax on this item.', null=True, validators=[django.core.validators.MaxValueValidator(100), django.core.validators.MinValueValidator(-100)], verbose_name='Item tax adjustment'),
+            model_name="programitem",
+            name="item_tax",
+            field=models.IntegerField(
+                default=0,
+                help_text="How much do you want to adjust the default tax on this item.",
+                null=True,
+                validators=[
+                    django.core.validators.MaxValueValidator(100),
+                    django.core.validators.MinValueValidator(-100),
+                ],
+                verbose_name="Item tax adjustment",
+            ),
         ),
         migrations.AlterField(
-            model_name='programitem',
-            name='item_type',
-            field=models.ForeignKey(blank=True, help_text='Select a specific item for special tax', null=True, on_delete=django.db.models.deletion.CASCADE, to='eveuniverse.evetype'),
+            model_name="programitem",
+            name="item_type",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="Select a specific item for special tax",
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                to="eveuniverse.evetype",
+            ),
         ),
     ]

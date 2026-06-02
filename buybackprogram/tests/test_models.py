@@ -391,16 +391,16 @@ class TestHangarDivision(TestCase):
         obj = HangarDivisionFactory()
         self.assertIsInstance(str(obj), str)
 
-    def test_location_flag_division_1_is_hangar(self):
+    def test_location_flag_division_1_is_corpsag1(self):
         obj = HangarDivisionFactory(division_id=1)
-        self.assertEqual(obj.location_flag, "Hangar")
-
-    def test_location_flag_division_2_is_corpsag1(self):
-        obj = HangarDivisionFactory(division_id=2)
         self.assertEqual(obj.location_flag, "CorpSAG1")
 
-    def test_location_flag_division_7_is_corpsag6(self):
-        obj = HangarDivisionFactory(division_id=7)
+    def test_location_flag_division_2_is_corpsag2(self):
+        obj = HangarDivisionFactory(division_id=2)
+        self.assertEqual(obj.location_flag, "CorpSAG2")
+
+    def test_location_flag_division_6_is_corpsag6(self):
+        obj = HangarDivisionFactory(division_id=6)
         self.assertEqual(obj.location_flag, "CorpSAG6")
 
     def test_location_flag_unknown_division_defaults_to_hangar(self):
