@@ -10,7 +10,13 @@ from django.utils.translation import gettext as _
 from esi.errors import TokenError, TokenExpiredError, TokenInvalidError
 from esi.models import Token
 from esi.openapi_clients import ESIClientProvider
-from eveuniverse.models import EveEntity, EveGroup, EveSolarSystem, EveType
+from eveuniverse.models import (
+    EveEntity,
+    EveGroup,
+    EveMarketGroup,
+    EveSolarSystem,
+    EveType,
+)
 
 from allianceauth.authentication.models import CharacterOwnership, State
 
@@ -2115,20 +2121,28 @@ class ProgramItem(models.Model):
     item_type = models.ForeignKey(
         EveType,
         on_delete=models.deletion.CASCADE,
-        help_text="Select item for special tax",
+        null=True,
+        blank=True,
+        help_text="Select a specific item for special tax",
+    )
+    market_group = models.ForeignKey(
+        EveMarketGroup,
+        on_delete=models.deletion.CASCADE,
+        null=True,
+        blank=True,
+        help_text="Select a market group for special tax",
     )
     item_tax = models.IntegerField(
         verbose_name="Item tax adjustment",
         default=0,
         null=True,
-        help_text="How much do you want to adjust the default tax on this item. Can be a positive or a negative value.",
+        help_text="How much do you want to adjust the default tax on this item.",
         validators=[MaxValueValidator(100), MinValueValidator(-100)],
     )
-
     disallow_item = models.BooleanField(
         verbose_name="Disallow item in program",
         default=False,
-        help_text="You can disallow an item from a buyback location. It will return 0 price if disallowed.",
+        help_text="Disallow this item or market group from the program.",
     )
 
     class Meta:

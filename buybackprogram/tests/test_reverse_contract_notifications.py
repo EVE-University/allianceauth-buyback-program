@@ -105,7 +105,9 @@ class TestReverseContractNotificationsPrice(TestCase):
             assignee_id=self.owner.character.character.character_id,
         )
         self.owner._set_reverse_contract_notifications(tracking, contract)
-        note = ContractNotification.objects.get(contract=contract, header="High payment")
+        note = ContractNotification.objects.get(
+            contract=contract, header="High payment"
+        )
         self.assertEqual(note.color, "green")
 
     def test_price_comparison_truncates_decimals(self):
@@ -446,7 +448,7 @@ class TestReverseContractNotificationsMultiple(TestCase):
         )
         contract = ContractFactory(
             title=tracking.tracking_number,
-            price=50_000,               # wrong price
+            price=50_000,  # wrong price
             start_location_id=9999999,  # wrong location
             assignee_id=self.owner.character.character.character_id,
         )

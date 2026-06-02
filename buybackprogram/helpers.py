@@ -60,10 +60,24 @@ def get_item_tax(program, item_id):
         program_item_settings = ProgramItem.objects.get(
             program=program, item_type__id=item_id
         )
-
         return program_item_settings.item_tax
 
     except ProgramItem.DoesNotExist:
+        # Fall back to market group check
+        from eveuniverse.models import EveType
+
+        try:
+            item_type = EveType.objects.get(pk=item_id)
+            market_group = item_type.eve_market_group
+            while market_group:
+                mg_item = ProgramItem.objects.filter(
+                    program=program, market_group=market_group
+                ).first()
+                if mg_item:
+                    return mg_item.item_tax
+                market_group = market_group.parent_market_group
+        except EveType.DoesNotExist:
+            pass
         return False
 
 
@@ -276,8 +290,19 @@ def get_item_prices(item_type, name, quantity, program):
 
     # Get special taxes and see if our item belongs to this table
     program_item_settings = ProgramItem.objects.filter(
-        program=program, item_type__id=item_type.id
+        program=program, item_type=item_type
     ).first()
+
+    # If no direct item match, walk up the market group hierarchy
+    if not program_item_settings:
+        market_group = item_type.eve_market_group
+        while market_group:
+            program_item_settings = ProgramItem.objects.filter(
+                program=program, market_group=market_group
+            ).first()
+            if program_item_settings:
+                break
+            market_group = market_group.parent_market_group
 
     if static_price_obj:
         logger.debug(f"Static price found for {name}: {static_price_obj.price}")

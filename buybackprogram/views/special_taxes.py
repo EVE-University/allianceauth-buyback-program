@@ -7,7 +7,6 @@ from django.contrib.auth.decorators import (
 from django.http import HttpResponseRedirect
 from django.shortcuts import redirect, render
 from django.utils.html import format_html
-from eveuniverse.models import EveMarketGroup, EveType
 
 from allianceauth.services.hooks import get_extension_logger
 
@@ -68,6 +67,7 @@ def program_edit_item(request, program_pk):
                 defaults={
                     "item_tax": item_tax,
                     "disallow_item": disallow_item,
+                    "market_group": None,
                 },
             )
 
@@ -179,63 +179,34 @@ def program_edit_marketgroup(request, program_pk):
         )
 
         if form.is_valid():
-            item_types = []
-            item_count = 0
-
             item_tax = form.cleaned_data["item_tax"]
             disallow_item = form.cleaned_data["disallow_item"]
+            marketgroup = form.cleaned_data["marketgroup"]
 
-            marketgroups = EveMarketGroup.objects.get(
-                pk=form.cleaned_data["marketgroup"].id
+            ProgramItem.objects.update_or_create(
+                market_group=marketgroup,
+                program=program,
+                defaults={
+                    "item_tax": item_tax,
+                    "disallow_item": disallow_item,
+                    "item_type": None,
+                },
             )
-
-            item_type = EveType.objects.filter(
-                eve_market_group=form.cleaned_data["marketgroup"]
-            )
-
-            item_types.append(item_type)
-
-            for m in marketgroups.market_group_children.all():
-                item_type = EveType.objects.filter(eve_market_group=m)
-
-                item_types.append(item_type)
-
-                for m2 in m.market_group_children.all():
-                    item_type = EveType.objects.filter(eve_market_group=m2)
-
-                    item_types.append(item_type)
-
-            for sub_types in item_types:
-                for item in sub_types:
-                    logger.debug("Adjusting tax for %s" % item)
-
-                    ProgramItem.objects.update_or_create(
-                        item_type=item,
-                        program=program,
-                        defaults={
-                            "item_tax": item_tax,
-                            "disallow_item": disallow_item,
-                        },
-                    )
-
-                    item_count += 1
 
             if disallow_item:
                 messages_plus.warning(
                     request,
                     format_html(
-                        "Disallowed <strong>{}</strong> items from market group {} in program",
-                        item_count,
-                        form.cleaned_data["marketgroup"],
+                        "Disallowed market group <strong>{}</strong> in program",
+                        marketgroup,
                     ),
                 )
             else:
                 messages_plus.success(
                     request,
                     format_html(
-                        "Added <strong>{}</strong> items from market group {} to program with <strong>{}</strong> % tax",
-                        item_count,
-                        form.cleaned_data["marketgroup"],
+                        "Added market group <strong>{}</strong> to program with <strong>{}</strong> % tax",
+                        marketgroup,
                         item_tax,
                     ),
                 )
@@ -253,22 +224,9 @@ def program_edit_marketgroup(request, program_pk):
 
 @login_required
 @user_passes_test(can_manage_program_test)
-def program_item_remove(request, item_pk, program_pk):
-    program_item = ProgramItem.objects.get(item_type=item_pk, program=program_pk)
-
-    name = program_item.item_type
-
-    program_item.delete()
-
-    messages_plus.warning(
-        request,
-        format_html(
-            "Deleted <strong>{}</strong> from program",
-            name,
-        ),
-    )
-
-    return redirect("buybackprogram:program_special_taxes", program_pk)
+def program_item_remove(request, program_pk, item_pk):
+    ProgramItem.objects.filter(pk=item_pk, program__pk=program_pk).delete()
+    return redirect("buybackprogram:program_special_taxes", program_pk=program_pk)
 
 
 @login_required

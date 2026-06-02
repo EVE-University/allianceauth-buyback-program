@@ -4,15 +4,20 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0027_alter_reverseprogram_markup'),
+        ("buybackprogram", "0027_alter_reverseprogram_markup"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='location',
-            name='asset_location_id',
-            field=models.BigIntegerField(blank=True, default=None, help_text='The ESI asset system location ID for this structure. Differs from Structure ID on some structures. Leave blank to use Structure ID.', null=True, verbose_name='Asset system location ID'),
+            model_name="location",
+            name="asset_location_id",
+            field=models.BigIntegerField(
+                blank=True,
+                default=None,
+                help_text="The ESI asset system location ID for this structure. Differs from Structure ID on some structures. Leave blank to use Structure ID.",
+                null=True,
+                verbose_name="Asset system location ID",
+            ),
         ),
     ]

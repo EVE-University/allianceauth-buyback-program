@@ -1,79 +1,139 @@
+```django
 {% extends 'buybackprogram/base.html' %}
 {% load i18n %}
 {% load humanize %}
 {% load price_formats %}
 {% load static %}
+
 {% block details %}
 
-<div class="card-body" style="min-height: 100px;">
-    <div class="row row-cols-1 row-cols-md-2 g-4">
-        <div class="col">
-            <div class="card">
-                <div class="card-header">{% trans "Contract Information" %}</div>
-                <div class="card-body">
-                    {% include "buybackprogram/partials/details/contract-info.html" %}
-                </div>
+<div class="row g-3 mb-3">
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">{% trans "Contract Information" %}</div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <th class="ps-3">{% trans "Date issued" %}</th>
+                            <td>{{ contract.date_issued|date:"Y-m-d H:i" }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Issued from" %}</th>
+                            <td>{{ contract.issuer_name }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Issued to" %}</th>
+                            <td>{{ contract.assignee_name }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Location" %}</th>
+                            <td>{{ contract.location_name }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Time pending" %}</th>
+                            <td>{{ contract.date_issued|timesince }}</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Status" %}</th>
+                            <td>
+                                {% if contract.status == 'outstanding' %}
+                                    <span class="badge bg-warning text-dark">{{ contract.status }}</span>
+                                {% elif contract.status == 'finished' %}
+                                    <span class="badge bg-success">{{ contract.status }}</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">{{ contract.status }}</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Tracking #" %}</th>
+                            <td><code>{{ contract.title }}</code></td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Asking price" %}</th>
+                            <td>{{ contract.price|custom_number_format:2 }} ISK</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Volume" %}</th>
+                            <td>{{ contract.volume|intcomma }} m³</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
-        <div class="col">
-            <div class="card">
-                <div class="col">
-                    <div class="card">
-                        <div class="card-header">{% trans "Contract Notes" %}</div>
-                        <div class="card-body">
-                            {% include "buybackprogram/partials/details/warning.html" %}
-                        </div>
-                    </div>
-                </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card h-100">
+            <div class="card-header">{% trans "Invoice" %}</div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0">
+                    <tbody>
+                        <tr>
+                            <th class="ps-3">{% trans "Price before expenses" %}</th>
+                            <td>{{ tracking.value|custom_number_format:2 }} ISK</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Program taxes" %}</th>
+                            <td>{{ tracking.taxes|custom_number_format:2 }} ISK</td>
+                        </tr>
+                        <tr>
+                            <th class="ps-3">{% trans "Hauling cost" %}</th>
+                            <td>{{ tracking.hauling_cost|custom_number_format:2 }} ISK</td>
+                        </tr>
+                        {% if tracking.donation %}
+                        <tr>
+                            <th class="ps-3">{% trans "Donation" %}</th>
+                            <td>{{ tracking.donation|custom_number_format:2 }} ISK</td>
+                        </tr>
+                        {% endif %}
+                        <tr class="table-active fw-bold">
+                            <th class="ps-3">{% trans "Net price" %}</th>
+                            <td>
+                                {% if tracking.net_price >= 0 %}
+                                    {{ tracking.net_price|custom_number_format:2 }} ISK
+                                {% else %}
+                                    0 ISK <s class="text-muted fw-normal">{{ tracking.net_price|custom_number_format:2 }} ISK</s>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <div class="card" style="margin-top:10px">
-        <div class="card-header">{% trans "Accepted Location(s)" %}</div>
-        <div class="card-body">
-            {% include "buybackprogram/partials/details/accepted-locations.html" %}
-        </div>
-    </div>
+</div>
 
-    <div class="card" style="margin-top:10px">
-        <div class="card-header">{% trans "Invoice" %}</div>
-        <div class="card-body">
-            {% include "buybackprogram/partials/details/invoice.html" %}
-        </div>
-    </div>
-
-    <div class="card" style="margin-top:10px">
-        <div class="card-header">{% trans "Contract items" %}</div>
-        <div class="card-body">
-            <!-- Nav tabs -->
-            {% include "buybackprogram/partials/details/tabs/tabs-navigation.html" %}
-
-            <div class="tab-content" id="nav-tabContent">
-                {% include "buybackprogram/partials/details/tabs/contract-items.html" %}
-                {% include "buybackprogram/partials/details/tabs/original-items.html" %}
-            </div>
-        </div>
-    </div>
-
-    <div>
-        <a class="btn btn-warning btn-sm" href="{% url 'buybackprogram:my_stats' %}">
-                                <i class="fas fa-arrow-left"></i> {% trans "Back to my stats" %}
-        </a>
+{% if notes %}
+<div class="card mb-3">
+    <div class="card-header">{% trans "Contract Notes" %}</div>
+    <div class="card-body">
+        {% include "buybackprogram/partials/details/warning.html" %}
     </div>
 </div>
-{% endblock %}
+{% endif %}
 
-{% block extra_javascript %}
+<div class="card mb-3">
+    <div class="card-header">{% trans "Contract Items" %}</div>
+    <div class="card-body">
+        {% include "buybackprogram/partials/details/tabs/tabs-navigation.html" %}
+        <div class="tab-content mt-2" id="nav-tabContent">
+            {% include "buybackprogram/partials/details/tabs/contract-items.html" %}
+            {% include "buybackprogram/partials/details/tabs/original-items.html" %}
+        </div>
+    </div>
+</div>
+
+<a class="btn btn-secondary btn-sm" href="{% url 'buybackprogram:my_stats' %}">
+    <i class="fas fa-arrow-left"></i> {% trans "Back to my stats" %}
+</a>
+
 {% endblock %}
 
 {% block extra_css %}
-{% if NIGHT_MODE %}
-        <link rel="stylesheet" type="text/css" href="{% static 'buybackprogram/css/style_dark.css' %}">
-        {% else %}
-        <link rel="stylesheet" type="text/css" href="{% static 'buybackprogram/css/style_light.css' %}">
-    {% endif %}
+{% include "buybackprogram/bundles/buybackprogram-css-light.html" %}
 {% endblock %}
-
-{% block extra_script %}
-{% endblock %}
+```
