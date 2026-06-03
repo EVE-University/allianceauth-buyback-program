@@ -218,23 +218,17 @@ class Owner(models.Model):
         except Exception as e:
             logger.error(f"Failed to update wallets for {self.corporation}: {e}")
 
-    def update_contracts_esi(self, token):
-        logger.debug("Fetching contracts for %s" % self.character)
+    def update_contracts_esi(self, token, all_contracts=None):
+        logger.debug("Processing normal contracts for %s" % self.character)
 
-        # Get all contracts for owner
-        contracts = self._fetch_contracts(token=token)
+        if all_contracts is None:
+            contracts = self._fetch_contracts(token=token)
+            logger.debug("Got %s character contracts" % len(contracts))
+            logger.debug("Fetching corporation contracts for %s" % self.corporation)
+            corporation_contracts = self._fetch_corporation_contracts(token=token)
+            logger.debug("Got %s corporation contracts" % len(corporation_contracts))
+            all_contracts = contracts + corporation_contracts
 
-        logger.debug("Got %s character contracts" % len(contracts))
-
-        logger.debug("Fetching corporation contracts for %s" % self.corporation)
-
-        # Get all contracts for owner corporation
-        corporation_contracts = self._fetch_corporation_contracts(token=token)
-
-        logger.debug("Got %s corporation contracts" % len(corporation_contracts))
-
-        # Merge all contracts into a single list
-        all_contracts = contracts + corporation_contracts
         tracked_contrats = list()
 
         logger.debug("Total contracts received: %s" % len(all_contracts))
@@ -292,11 +286,20 @@ class Owner(models.Model):
                         )
 
                     except Tracking.DoesNotExist:
+                        # Check if it matches a reverse tracking — skip it if so
+                        if ReverseTracking.objects.filter(
+                            tracking_number__contains=contract["title"]
+                        ).exists():
+                            logger.debug(
+                                "Contract %s matches a reverse tracking, skipping"
+                                % contract["contract_id"]
+                            )
+                            continue
+
                         logger.debug(
                             "Contract %s is not tracked, starting updates"
                             % contract["contract_id"]
                         )
-
                         self._process_contract_without_tracking(contract, token)
         else:
             logger.debug(
@@ -304,12 +307,13 @@ class Owner(models.Model):
                 % BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS
             )
 
-    def update_reverse_contracts_esi(self, token):
-        logger.debug("Fetching reverse contracts for %s" % self.character)
+    def update_reverse_contracts_esi(self, token, all_contracts=None):
+        logger.debug("Processing reverse contracts for %s" % self.character)
 
-        contracts = self._fetch_contracts(token=token)
-        corporation_contracts = self._fetch_corporation_contracts(token=token)
-        all_contracts = contracts + corporation_contracts
+        if all_contracts is None:
+            contracts = self._fetch_contracts(token=token)
+            corporation_contracts = self._fetch_corporation_contracts(token=token)
+            all_contracts = contracts + corporation_contracts
 
         logger.debug("Total contracts for reverse matching: %s" % len(all_contracts))
 
@@ -327,6 +331,19 @@ class Owner(models.Model):
                         )
                         self._process_reverse_contract(contract, tracking, token)
                         break
+
+    def update_all_contracts_esi(self, token):
+        """Fetch contracts ONCE then process both normal and reverse trackings."""
+        logger.debug("Fetching all contracts for %s" % self.character)
+
+        contracts = self._fetch_contracts(token=token)
+        corporation_contracts = self._fetch_corporation_contracts(token=token)
+        all_contracts = contracts + corporation_contracts
+
+        logger.debug("Total contracts fetched: %s" % len(all_contracts))
+
+        self.update_contracts_esi(token=token, all_contracts=all_contracts)
+        self.update_reverse_contracts_esi(token=token, all_contracts=all_contracts)
 
     def _process_reverse_contract(self, contract, tracking, token):
         """Links an ESI contract to a ReverseTracking object and fetches its items."""
@@ -384,20 +401,12 @@ class Owner(models.Model):
                     token=token,
                 ).results()
 
-            logger.error(
-                f"DEBUG reverse items raw: type={type(raw_items)}, count={len(raw_items) if hasattr(raw_items, '__len__') else 'unknown'}"
-            )
-            if raw_items:
-                logger.error(f"DEBUG first item: {raw_items[0]}")
-
             contract_items = []
             for item in raw_items:
                 try:
                     contract_items.append(dict(item))
                 except (TypeError, AttributeError):
                     contract_items.append(item.model_dump())
-
-            logger.error(f"DEBUG contract_items after conversion: {contract_items}")
 
         except Exception as e:
             if "304" in str(e) or "HTTPNotModified" in str(e):
@@ -471,18 +480,7 @@ class Owner(models.Model):
                 except AttributeError:
                     hangars = []
 
-            try:
-                hangars = divisions_res.hangar
-            except AttributeError:
-                try:
-                    hangars = divisions_res.model_dump().get("hangar", [])
-                except AttributeError:
-                    hangars = []
-
             for h in hangars:
-                logger.error(
-                    f"DEBUG hangar division raw: type={type(h)}, repr={repr(h)}"
-                )
                 try:
                     div = h.division
                     name = getattr(h, "name", None)
@@ -518,9 +516,17 @@ class Owner(models.Model):
 
         except Exception as e:
             if "HTTPNotModified" in str(type(e)) or "304" in str(e):
-                logger.debug(
-                    f"Hangar divisions for {self.corporation} not modified (304). Skipping."
-                )
+                if not HangarDivision.objects.filter(owner=self).exists():
+                    from django.core.cache import cache
+
+                    cache.clear()
+                    logger.debug(
+                        f"Hangar divisions for {self.corporation} returned 304 but DB is empty — cleared cache"
+                    )
+                else:
+                    logger.debug(
+                        f"Hangar divisions for {self.corporation} not modified (304). Skipping."
+                    )
             else:
                 logger.error(
                     f"Failed to update hangar divisions for {self.corporation}: {e}"
@@ -1621,9 +1627,6 @@ class Owner(models.Model):
             .values("eve_type", "quantity")
             .order_by("eve_type", "quantity")
         )
-
-        logger.error(f"DEBUG item compare — tracking: {tracking_items}")
-        logger.error(f"DEBUG item compare — contract: {contract_items}")
 
         if tracking_items != contract_items:
             note = ContractNotification(

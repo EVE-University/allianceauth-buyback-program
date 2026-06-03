@@ -8,7 +8,6 @@ from django.utils.html import format_html
 from django.utils.translation import gettext_lazy
 from esi.decorators import token_required
 from esi.errors import TokenError
-from esi.models import Token
 
 from allianceauth.authentication.models import CharacterOwnership
 from allianceauth.eveonline.models import EveCharacter, EveCorporationInfo
@@ -27,7 +26,6 @@ from buybackprogram.tasks import (
     update_contracts_for_owner,
     update_hangar_divisions_for_owner,
     update_hangar_for_owner,
-    update_reverse_contracts_for_owner,
 )
 from buybackprogram.utils import can_manage_program_test, messages_plus
 
@@ -341,6 +339,7 @@ def manual_contract_sync(request):
     for owner in owners:
         # Pass the kwarg explicitly to match your tasks.py definition
         update_contracts_for_owner.delay(owner_pk=owner.pk)
+
         count += 1
 
     messages_plus.success(
@@ -373,74 +372,47 @@ def reverse_index(request):
 @login_required
 @user_passes_test(can_manage_program_test)
 def reverse_program_add(request):
-    # Smart Sync: Ensure all of the user's corporations have hangar divisions loaded
     owners = Owner.objects.filter(user=request.user)
-    logger.debug(
-        f"reverse_program_add: found {owners.count()} owner(s) for user {request.user}"
-    )
+    hangars_missing = False
 
     for owner in owners:
-        hangar_count = owner.hangars.count()
-        logger.debug(
-            f"reverse_program_add: owner {owner} has {hangar_count} cached hangar divisions"
-        )
-
         if not owner.hangars.exists():
+            hangars_missing = True
+            # Queue async fetch — don't block the request on ESI
+            update_hangar_divisions_for_owner.delay(owner_pk=owner.pk)
             logger.debug(
-                f"reverse_program_add: no hangars cached for {owner}, attempting ESI sync"
-            )
-            try:
-                token_obj = Token.get_token(
-                    owner.character.character.character_id,
-                    scopes=["esi-corporations.read_divisions.v1"],
-                )
-                logger.debug(
-                    f"reverse_program_add: token found: {token_obj is not None}"
-                )
-                if token_obj:
-                    owner.update_hangar_divisions_esi(token=token_obj)
-                    logger.debug(
-                        f"reverse_program_add: after sync, owner {owner} now has {owner.hangars.count()} hangar divisions"
-                    )
-                else:
-                    logger.warning(
-                        f"reverse_program_add: no valid token found for {owner}"
-                    )
-            except TokenError:
-                logger.warning(f"reverse_program_add: TokenError for {owner}")
-            except Exception as e:
-                logger.error(
-                    f"reverse_program_add: unexpected error during hangar sync for {owner}: {e}"
-                )
-        else:
-            logger.debug(
-                f"reverse_program_add: hangars already cached for {owner}, skipping sync"
+                f"reverse_program_add: no hangars for {owner}, queued ESI sync"
             )
 
     form = ReverseProgramForm(request.POST or None, user=request.user)
 
-    from buybackprogram.models import HangarDivision
-
-    total_hangars = HangarDivision.objects.filter(owner__user=request.user).count()
-    logger.debug(
-        f"reverse_program_add: total HangarDivision objects for user {request.user}: {total_hangars}"
-    )
-    logger.debug(
-        f"reverse_program_add: form hangar_division queryset count: {form.fields['hangar_division'].queryset.count()}"
-    )
-
     if request.POST and form.is_valid():
         new_program = form.save()
+
+        logger.debug(
+            f"New reverse program {new_program.name} created, queuing hangar sync for owner {new_program.owner}"
+        )
+        update_hangar_for_owner.delay(owner_pk=new_program.owner.pk)
+        update_hangar_divisions_for_owner.delay(owner_pk=new_program.owner.pk)
 
         messages_plus.success(
             request,
             format_html(
-                gettext_lazy("New reverse buyback program %(name)s created")
+                gettext_lazy(
+                    "New reverse buyback program %(name)s created. Hangar stock is being synced in the background."
+                )
                 % {"name": format_html("<strong>{}</strong>", new_program.name)}
             ),
         )
 
         return HttpResponseRedirect(reverse("buybackprogram:reverse_index"))
+
+    if hangars_missing:
+        messages_plus.warning(
+            request,
+            "Hangar divisions are being loaded from ESI. "
+            "If the Hangar Division dropdown is empty, wait a moment and refresh this page.",
+        )
 
     context = {
         "form": form,
@@ -563,7 +535,7 @@ def manual_reverse_contract_sync(request):
     count = 0
     for owner in owners:
         if ReverseProgram.objects.filter(owner=owner).exists():
-            update_reverse_contracts_for_owner.delay(owner_pk=owner.pk)
+            update_contracts_for_owner.delay(owner_pk=owner.pk)
             count += 1
 
     if count:
