@@ -1,21 +1,27 @@
 {% load static %}
 {% load i18n %}
-
-{% if request.user.is_authenticated %}
-    <li class="nav-item">
-        <a href="{% url 'buybackprogram:reverse_program_add' %}" class="nav-link py-0">
-            <span class="btn btn-info">{% trans "1. Create Reverse Program" %}</span>
+{% if perms.buybackprogram.manage_programs or perms.buybackprogram.manage_all_programs %}
+    <li class="nav-item dropdown">
+        <a href="#" class="nav-link bbp-nav-link dropdown-toggle" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="bbp-nav-btn bbp-nav-btn-manage"><i class="fas fa-tools"></i> {% trans "Manage" %} <i class="fas fa-caret-down ms-1"></i></span>
         </a>
-    </li>
-    <li class="nav-item">
-        <a href="{% url 'buybackprogram:manual_hangar_sync' %}" class="nav-link py-0">
-            <span class="btn btn-info"><i class="fas fa-sync-alt"></i> {% trans "Refresh Stock" %}</span>
-        </a>
-    </li>
-    <li class="nav-item">
-            <a href="{% url 'buybackprogram:manual_reverse_contract_sync' %}" class="nav-link py-0">
-                <span class="btn btn-info"><i class="fas fa-sync-alt"></i> {% trans "Refresh Contracts" %}
-            </span>
-        </a>
+        <ul class="dropdown-menu dropdown-menu-end bbp-nav-dropdown">
+            <li>
+                <a class="dropdown-item" href="{% url 'buybackprogram:reverse_program_add' %}">
+                    <i class="fas fa-plus-circle fa-fw me-2"></i>{% trans "1. Create Reverse Program" %}
+                </a>
+            </li>
+            <li><hr class="dropdown-divider"></li>
+            <li>
+                <a class="dropdown-item" href="{% url 'buybackprogram:manual_hangar_sync' %}">
+                    <i class="fas fa-sync-alt fa-fw me-2"></i>{% trans "Refresh Stock" %}
+                </a>
+            </li>
+            <li>
+                <a class="dropdown-item" href="{% url 'buybackprogram:manual_reverse_contract_sync' %}">
+                    <i class="fas fa-sync-alt fa-fw me-2"></i>{% trans "Refresh Contracts" %}
+                </a>
+            </li>
+        </ul>
     </li>
 {% endif %}

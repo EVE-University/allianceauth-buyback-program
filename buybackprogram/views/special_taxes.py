@@ -45,6 +45,10 @@ def program_special_taxes(request, program_pk):
 def program_edit_item(request, program_pk):
     program = Program.objects.get(pk=program_pk)
 
+    if not program.user_can_manage(request.user):
+        messages.error(request, "You do not have permission to manage this program.")
+        return redirect("buybackprogram:program_special_taxes", program_pk=program.id)
+
     program_items = ProgramItem.objects.filter(program=program)
 
     if request.method != "POST":
@@ -153,6 +157,12 @@ def program_edit_static_price(request, program_pk):
 @login_required
 @user_passes_test(can_manage_program_test)
 def remove_static_price(request, program_pk, price_pk):
+    program = Program.objects.get(pk=program_pk)
+
+    if not program.user_can_manage(request.user):
+        messages.error(request, "You do not have permission to manage this program.")
+        return redirect("buybackprogram:program_special_taxes", program_pk=program.id)
+
     static_price = StaticItemPrice.objects.get(pk=price_pk, program_id=program_pk)
     name = static_price.eve_type.name
     static_price.delete()
@@ -167,6 +177,10 @@ def remove_static_price(request, program_pk, price_pk):
 @user_passes_test(can_manage_program_test)
 def program_edit_marketgroup(request, program_pk):
     program = Program.objects.get(pk=program_pk)
+
+    if not program.user_can_manage(request.user):
+        messages.error(request, "You do not have permission to manage this program.")
+        return redirect("buybackprogram:program_special_taxes", program_pk=program.id)
 
     program_items = ProgramItem.objects.filter(program=program)
 
@@ -225,6 +239,12 @@ def program_edit_marketgroup(request, program_pk):
 @login_required
 @user_passes_test(can_manage_program_test)
 def program_item_remove(request, program_pk, item_pk):
+    program = Program.objects.get(pk=program_pk)
+
+    if not program.user_can_manage(request.user):
+        messages.error(request, "You do not have permission to manage this program.")
+        return redirect("buybackprogram:program_special_taxes", program_pk=program.id)
+
     ProgramItem.objects.filter(pk=item_pk, program__pk=program_pk).delete()
     return redirect("buybackprogram:program_special_taxes", program_pk=program_pk)
 
@@ -232,6 +252,12 @@ def program_item_remove(request, program_pk, item_pk):
 @login_required
 @user_passes_test(can_manage_program_test)
 def program_item_remove_all(request, program_pk):
+    program = Program.objects.get(pk=program_pk)
+
+    if not program.user_can_manage(request.user):
+        messages.error(request, "You do not have permission to manage this program.")
+        return redirect("buybackprogram:program_special_taxes", program_pk=program.id)
+
     program_item = ProgramItem.objects.filter(program=program_pk)
 
     program_item.delete()
@@ -319,6 +345,12 @@ def program_edit_watchlist(request, program_pk):
 @login_required
 @user_passes_test(can_manage_program_test)
 def remove_watchlist_item(request, program_pk, watchlist_pk):
+    program = Program.objects.get(pk=program_pk)
+
+    if not program.user_can_manage(request.user):
+        messages.error(request, "You do not have permission to manage this program.")
+        return redirect("buybackprogram:program_special_taxes", program_pk=program.id)
+
     watchlist_item = WatchlistItem.objects.get(pk=watchlist_pk, program_id=program_pk)
 
     name = (

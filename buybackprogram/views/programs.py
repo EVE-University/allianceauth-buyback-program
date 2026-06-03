@@ -352,12 +352,23 @@ def manual_contract_sync(request):
 
 
 def reverse_index(request):
-    if request.user.has_perm("buybackprogram.manage_all_programs"):
-        programs = ReverseProgram.objects.all()
-    elif request.user.has_perm("buybackprogram.manage_programs"):
-        programs = ReverseProgram.objects.filter(
-            Q(owner__user=request.user) | Q(is_public=True)
-        ).distinct()
+    if request.user.is_authenticated:
+        if request.user.has_perm("buybackprogram.manage_all_programs"):
+            programs = ReverseProgram.objects.all()
+        else:
+            programs = (
+                ReverseProgram.objects.filter(
+                    Q(restricted_to_group__in=request.user.groups.all())
+                    | Q(restricted_to_group__isnull=True)
+                    | Q(owner__user=request.user)
+                )
+                .filter(
+                    Q(restricted_to_state=request.user.profile.state)
+                    | Q(restricted_to_state__isnull=True)
+                    | Q(owner__user=request.user)
+                )
+                .distinct()
+            )
     else:
         programs = ReverseProgram.objects.filter(is_public=True)
 

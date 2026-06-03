@@ -157,3 +157,11 @@ def can_see_all_stats_test(user):
     return user.has_perm("buybackprogram.see_all_statics") or user.has_perm(
         "buybackprogram.manage_all_programs"
     )
+
+
+def can_see_performance_test(user):
+    return (
+        user.has_perm("buybackprogram.see_performance")
+        or user.has_perm("buybackprogram.manage_programs")
+        or user.has_perm("buybackprogram.manage_all_programs")
+    )

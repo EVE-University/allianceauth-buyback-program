@@ -9,7 +9,7 @@ from django.contrib.auth.decorators import (
     user_passes_test,
 )
 from django.db.models import Q
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.utils import timezone
 from eveuniverse.models import EveEntity
 
@@ -26,6 +26,7 @@ from buybackprogram.notes import (
 from buybackprogram.utils import (
     can_manage_program_test,
     can_see_all_stats_test,
+    can_see_performance_test,
     messages_plus,
 )
 
@@ -112,7 +113,11 @@ def my_stats(request):
 @login_required
 @permission_required("buybackprogram.basic_access")
 def leaderboard(request, program_pk):
-    program = Program.objects.get(pk=program_pk)
+    program = Program.objects.filter(pk=program_pk).first()
+
+    if program is None:
+        messages_plus.error(request, "Program not found.")
+        return redirect("buybackprogram:index")
 
     # Tracker values
     monthstats = {
@@ -161,9 +166,16 @@ def leaderboard(request, program_pk):
 
 
 @login_required
-@user_passes_test(can_manage_program_test)
+@user_passes_test(can_see_performance_test)
 def program_performance(request, program_pk):
+    program = Program.objects.filter(pk=program_pk).first()
+
+    if program is None:
+        messages_plus.error(request, "Program not found.")
+        return render(request, "buybackprogram/performance.html")
+
     static_path = os.path.join(settings.STATIC_ROOT, "buybackprogram/performance_data")
+
     filename = f"program_performance_{program_pk}.json"
     file_path = os.path.join(static_path, filename)
 
@@ -387,18 +399,19 @@ def program_stats_all(request):
 @login_required
 @permission_required("buybackprogram.basic_access")
 def contract_details(request, contract_title):
-    contract = Contract.objects.get(title__contains=contract_title)
+    tracking = Tracking.objects.filter(tracking_number=contract_title).first()
+
+    if tracking is None or tracking.contract is None:
+        messages_plus.error(request, "Contract not found.")
+        return redirect("buybackprogram:my_stats")
+
+    contract = tracking.contract
 
     # Get notes for this contract
     notes = ContractNotification.objects.filter(contract=contract)
 
     # Get items for this contract
     contract_items = ContractItem.objects.filter(contract=contract)
-
-    # Get tracking object for this contract
-    tracking = Tracking.objects.get(
-        tracking_number=contract_title,
-    )
 
     # Get tracked items
     tracking_items = TrackingItem.objects.filter(tracking=tracking)

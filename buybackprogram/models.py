@@ -2470,12 +2470,24 @@ class ReverseProgram(models.Model):
         help_text="Markup percentage added on top of the base price. May also be negative.",
     )
 
+    restricted_to_group = models.ManyToManyField(
+        Group,
+        blank=True,
+        related_name="buybackprogram_reverse_require_groups",
+        help_text="The group(s) that will be able to see this reverse buyback program. If none is selected program is open for all.",
+    )
+    restricted_to_state = models.ManyToManyField(
+        State,
+        blank=True,
+        related_name="buybackprogram_reverse_require_states",
+        help_text="The state(s) that will be able to see this reverse buyback program. If none is selected program is open for all.",
+    )
+
     is_public = models.BooleanField(
         verbose_name="Public program",
         default=False,
         help_text="If enabled, this program is visible and usable without login.",
     )
-
     discord_dm_notification = models.BooleanField(
         verbose_name="Discord direct messages for new requests",
         default=False,

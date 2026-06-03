@@ -115,7 +115,7 @@ def get_bulk_prices(type_ids):
             }
         r = output
     else:
-        raise f"Unknown pricing method: {BUYBACKPROGRAM_PRICE_METHOD}"
+        raise ValueError(f"Unknown pricing method: {BUYBACKPROGRAM_PRICE_METHOD}")
 
     return r
 

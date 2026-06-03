@@ -3,15 +3,15 @@
 {% load navactive %}
 
 <li class="nav-item">
-    <a href="{% url 'buybackprogram:reverse_index' %}" class="nav-link py-0">
-        <span class="btn btn-secondary">{% trans "Programs" %}</span>
+    <a href="{% url 'buybackprogram:reverse_index' %}" class="nav-link bbp-nav-link">
+        <span class="bbp-nav-btn bbp-nav-btn-nav"><i class="fas fa-store"></i> {% trans "Programs" %}</span>
     </a>
 </li>
 
 {% if request.user.is_authenticated %}
-	<li class="nav-item">
-		<a href="{% url 'buybackprogram:reverse_my_stats' %}" class="nav-link py-0">
-			<span class="btn btn-secondary">{% trans "My Statistics" %}</span>
-		</a>
-	</li>
+    <li class="nav-item">
+        <a href="{% url 'buybackprogram:reverse_my_stats' %}" class="nav-link bbp-nav-link">
+            <span class="bbp-nav-btn bbp-nav-btn-nav"><i class="fas fa-chart-line"></i> {% trans "My Statistics" %}</span>
+        </a>
+    </li>
 {% endif %}

@@ -151,8 +151,6 @@ def marketgroup_autocomplete(request):
         ),
     ).values("value", "text")
 
-    print(items)
-
     return JsonResponse(list(items), safe=False)
 
 

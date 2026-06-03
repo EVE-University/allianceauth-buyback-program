@@ -38,6 +38,9 @@ logger = get_extension_logger(__name__)
 def program_calculate(request, program_pk):
     program = Program.objects.filter(pk=program_pk).first()
 
+    if program is None:
+        return redirect("buybackprogram:index")
+
     buyback_data = []
     additional_notes = False
 
