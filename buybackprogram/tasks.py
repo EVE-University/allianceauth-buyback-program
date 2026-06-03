@@ -3,7 +3,6 @@ import os
 from datetime import datetime, timedelta
 
 import requests
-from bravado.exception import HTTPBadGateway, HTTPGatewayTimeout, HTTPServiceUnavailable
 from celery import shared_task
 
 from django.conf import settings
@@ -37,6 +36,23 @@ from .app_settings import (
     BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
 )
 
+try:
+    from bravado.exception import (
+        HTTPBadGateway,
+        HTTPGatewayTimeout,
+        HTTPServiceUnavailable,
+    )
+
+    ESI_RETRY_EXCEPTIONS = (
+        OSError,
+        HTTPBadGateway,
+        HTTPGatewayTimeout,
+        HTTPServiceUnavailable,
+    )
+except ImportError:
+    # bravado was removed in django-esi >= 9 (Alliance Auth 5)
+    ESI_RETRY_EXCEPTIONS = (OSError,)
+
 logger = get_extension_logger(__name__)
 
 NORMAL_TASK_PRIORITY = 4
@@ -50,12 +66,7 @@ TASK_ESI_KWARGS = {
     **TASK_DEFAULT_KWARGS,
     **{
         "bind": True,
-        "autoretry_for": (
-            OSError,
-            HTTPBadGateway,
-            HTTPGatewayTimeout,
-            HTTPServiceUnavailable,
-        ),
+        "autoretry_for": ESI_RETRY_EXCEPTIONS,
         "retry_kwargs": {"max_retries": 3},
         "retry_backoff": 30,
     },
@@ -248,7 +259,7 @@ def update_all_prices():
     once={"keys": ["owner_pk"], "graceful": True},
     max_retries=None,
     time_limit=BUYBACKPROGRAM_TASKS_TIME_LIMIT,
-    autoretry_for=(OSError, HTTPBadGateway, HTTPGatewayTimeout, HTTPServiceUnavailable),
+    autoretry_for=ESI_RETRY_EXCEPTIONS,
     retry_kwargs={"max_retries": 3},
     retry_backoff=30,
 )
@@ -592,12 +603,7 @@ def update_all_wallets_task():
     once={"keys": ["owner_pk"], "graceful": True},
     max_retries=None,
     time_limit=BUYBACKPROGRAM_TASKS_TIME_LIMIT,
-    autoretry_for=(
-        OSError,
-        HTTPBadGateway,
-        HTTPGatewayTimeout,
-        HTTPServiceUnavailable,
-    ),
+    autoretry_for=ESI_RETRY_EXCEPTIONS,
     retry_kwargs={"max_retries": 3},
     retry_backoff=30,
 )
