@@ -32,7 +32,7 @@ Section Order:
 ### Removed
 ### Security
 -->
-## [Unreleased] - yyyy-mm-dd
+## [3.0.0b1] - 2026-06-04
 
 ### Added
 - Adds AA5 compatibility
