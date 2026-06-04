@@ -32,6 +32,11 @@ Section Order:
 ### Removed
 ### Security
 -->
+## [3.0.0b2] - 2026-06-04
+### Removed
+- Removed userprofile_minimize_sidebar from migration as it is not present in AA4
+- Removed supports_excluded_views check
+
 ## [3.0.0b1] - 2026-06-04
 
 ### Added

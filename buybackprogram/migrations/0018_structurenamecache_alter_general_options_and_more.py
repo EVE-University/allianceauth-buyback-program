@@ -9,7 +9,6 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
     dependencies = [
         ("auth", "0012_alter_user_first_name_max_length"),
-        ("authentication", "0025_userprofile_minimize_sidebar"),
         ("buybackprogram", "0017_alter_contract_price_alter_contract_volume_and_more"),
         ("eveuniverse", "0012_alter_evebloodline_eve_ship_type"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
