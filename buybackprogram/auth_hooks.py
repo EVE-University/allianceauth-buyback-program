@@ -16,7 +16,25 @@ class BuybackProgramMenuItem(MenuItemHook):
             _("Buyback Program"),
             "fa-solid fa-store",
             "buybackprogram:index",
-            navactive=["buybackprogram:"],
+            navactive=[
+                "buybackprogram:index",
+                "buybackprogram:faq",
+                "buybackprogram:setup",
+                "buybackprogram:my_stats",
+                "buybackprogram:contract_details",
+                "buybackprogram:program_",
+                "buybackprogram:location_",
+                "buybackprogram:remove_static_price",
+                "buybackprogram:remove_watchlist_item",
+                "buybackprogram:manual_contract_sync",
+                "buybackprogram:trigger_price_update",
+                "buybackprogram:user_settings_edit",
+                "buybackprogram:item_autocomplete",
+                "buybackprogram:solarsystem_autocomplete",
+                "buybackprogram:marketgroup_autocomplete",
+                "buybackprogram:wallet_autocomplete",
+                "buybackprogram:group_autocomplete",
+            ],
         )
 
     def render(self, request):

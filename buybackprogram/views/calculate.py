@@ -1,6 +1,7 @@
 import json
 import uuid
 
+from django.db.models import Q, Sum
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.utils.html import format_html
@@ -332,6 +333,28 @@ def reverse_program_calculate(request, program_pk):
             }
         )
 
+    # Compute reserved quantities from outstanding contracts and unlinked requests
+    reserved_map = {}
+    reserved_items = (
+        ReverseTrackingItem.objects.filter(
+            tracking__program=program,
+        )
+        .filter(
+            Q(tracking__contract__status="outstanding")
+            | Q(tracking__contract__isnull=True)
+        )
+        .values("eve_type_id")
+        .annotate(reserved=Sum("quantity"))
+    )
+    for r in reserved_items:
+        reserved_map[r["eve_type_id"]] = r["reserved"]
+
+    # Apply reserved quantities to stock_data
+    for item_data in stock_data:
+        reserved = reserved_map.get(item_data["type_id"], 0)
+        item_data["reserved"] = reserved
+        item_data["available_display"] = max(0, item_data["available"] - reserved)
+
     selected_items = []
     contract_net_total = 0
     tracking_number = None
@@ -353,7 +376,7 @@ def reverse_program_calculate(request, program_pk):
                 continue
 
             item_data = stock_map[type_id]
-            available = item_data["available"]
+            available = item_data["available_display"]  # available after reservations
             unit_price = item_data["unit_price"]
             total_price = unit_price * quantity
 
@@ -363,7 +386,7 @@ def reverse_program_calculate(request, program_pk):
                     {
                         "icon": "fa-exclamation-triangle",
                         "color": "orange",
-                        "message": "Requested %s but only %s available in stock."
+                        "message": "Requested %s but only %s available after reservations."
                         % (quantity, available),
                     }
                 )

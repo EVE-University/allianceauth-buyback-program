@@ -44,8 +44,9 @@
         <ol class="mb-0 mt-2">
             <li>{% trans "Open contracts ingame and click" %} <strong>{% trans "Create Contract" %}</strong></li>
             <li>{% trans "Select" %} <strong>{% trans "Item Exchange" %}</strong> {% trans "and search for" %} <strong>{% if program.is_corporation %}{{ program.owner.corporation }}{% else %}{{ program.owner.character.character }}{% endif %}</strong></li>
+            <li>{% trans "Check the" %} <strong>{% trans "Also request items from buyer" %}</strong> {% trans "checkbox" %}</li>
             <li>{% trans "On the items page, click" %} <strong>{% trans "I will pay" %}</strong> {% trans "and enter" %} <strong>{{ contract_net_total|floatformat:0|intcomma }} ISK</strong></li>
-            <li>{% trans "Click" %} <strong>{% trans "I will receive" %}</strong> {% trans "and add all the items listed below" %}</li>
+            <li>{% trans "Click" %} <strong>{% trans "I will receive" %}</strong> {% trans "and add all the items listed below from the requested items list" %}</li>
             <li>{% trans "Set the contract title to your tracking number:" %} <strong style="font-family:monospace;">{{ tracking_number }}</strong></li>
             <li>{% trans "Set expiration to" %} <strong>{{ program.expiration }}</strong> {% trans "and submit" %}</li>
         </ol>
@@ -108,7 +109,7 @@
     <div class="card-body">
         <div class="alert alert-secondary">
             <i class="fas fa-info-circle"></i>
-            {% trans "Select items you want to buy. The owner will create a contract to you. You pay ISK and receive the items." %}
+            {% trans "Select the items you wish to purchase and submit a buy request to get a tracking number. In-game, create a contract to the seller and enable the \"I will receive\" option to request the items listed in the calculator. Set the contract price to the calculated ISK amount." %}
         </div>
 
         <div class="row mb-3">
@@ -128,6 +129,7 @@
                     <th>{% trans "Item" %}</th>
                     <th>{% trans "Group" %}</th>
                     <th>{% trans "Available" %}</th>
+                    <th>{% trans "Reserved" %}</th>
                     <th>{% trans "Unit Price (ISK)" %}</th>
                     <th>{% trans "Quantity" %}</th>
                     <th>{% trans "Add" %}</th>
@@ -241,20 +243,24 @@ function renderStockTable() {
     });
 
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">{% trans "No items found." %}</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">{% trans "No items found." %}</td></tr>';
         return;
     }
 
     filtered.forEach(item => {
+        const avail = item.available_display !== undefined ? item.available_display : item.available;
+        const reserved = item.reserved || 0;
+        const availClass = avail <= 0 ? 'text-danger fw-bold' : '';
         const tr = document.createElement('tr');
         tr.innerHTML = `
             <td><img src="https://images.evetech.net/types/${item.type_id}/icon?size=32" style="height:28px;border-radius:4px;margin-right:6px;">${item.name}</td>
             <td>${item.group}</td>
-            <td>${item.available.toLocaleString()}</td>
+            <td class="${availClass}">${avail.toLocaleString()}</td>
+            <td><span class="text-warning">${reserved > 0 ? reserved.toLocaleString() : '—'}</span></td>
             <td>${formatNumber(item.unit_price)}</td>
             <td><input type="number" class="form-control form-control-sm" style="width:90px;"
-                min="1" max="${item.available}" value="1" id="qty-${item.type_id}"></td>
-            <td><button class="btn btn-success btn-sm" onclick="addToCart(${item.type_id})">
+                min="1" max="${avail}" value="1" id="qty-${item.type_id}" ${avail <= 0 ? 'disabled' : ''}></td>
+            <td><button class="btn btn-success btn-sm" onclick="addToCart(${item.type_id})" ${avail <= 0 ? 'disabled' : ''}>
                 <i class="fas fa-plus"></i>
             </button></td>
         `;
@@ -269,18 +275,21 @@ function addToCart(typeId) {
     const qty = parseInt(qtyInput ? qtyInput.value : 1);
     if (qty <= 0) return;
 
+    const avail = item.available_display !== undefined ? item.available_display : item.available;
+    if (avail <= 0) return;
+
     if (cart[typeId]) {
         cart[typeId].quantity += qty;
-        if (cart[typeId].quantity > item.available) {
-            cart[typeId].quantity = item.available;
+        if (cart[typeId].quantity > avail) {
+            cart[typeId].quantity = avail;
         }
     } else {
         cart[typeId] = {
             type_id: typeId,
             name: item.name,
-            quantity: qty,
+            quantity: Math.min(qty, avail),
             unit_price: item.unit_price,
-            available: item.available,
+            available: avail,
         };
     }
     renderCart();

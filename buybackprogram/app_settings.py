@@ -71,6 +71,13 @@ BUYBACKPROGRAM_ENABLE_REVERSE_BUYBACK = clean_setting(
     "BUYBACKPROGRAM_ENABLE_REVERSE_BUYBACK", True
 )
 
+# When True (default), only the contract issuer and managers can view tracking
+# detail pages. Set to False to allow any authenticated basic_access user to
+# view any tracking detail by direct URL.
+BUYBACKPROGRAM_RESTRICT_TRACKING_DETAILS = clean_setting(
+    "BUYBACKPROGRAM_RESTRICT_TRACKING_DETAILS", False
+)
+
 
 def allianceauth_discordbot_active():
     """

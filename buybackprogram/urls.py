@@ -145,9 +145,19 @@ urlpatterns = [
         name="reverse_my_stats",
     ),
     path(
+        "reverse/tracking/<str:contract_title>/",
+        stats.reverse_contract_details,
+        name="reverse_contract_details",
+    ),
+    path(
         "reverse/stats/sync/",
         programs.manual_reverse_contract_sync,
         name="manual_reverse_contract_sync",
+    ),
+    path(
+        "reverse/program_stats",
+        stats.reverse_program_stats,
+        name="reverse_program_stats",
     ),
     path(
         "reverse/hangar_division_autocomplete/",

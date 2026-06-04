@@ -15,7 +15,6 @@
                 <th>{% trans "Tracking #" %}</th>
                 <th>{% trans "Price" %}</th>
                 <th>{% trans "Notes" %}</th>
-                <th></th>
             </tr>
         </thead>
         <tbody>
@@ -27,17 +26,16 @@
                 <td>{{ tracking.contract.date_issued|date:"Y-m-d" }}</td>
                 <td>{{ tracking.contract.date_issued|timesince }}</td>
                 <td><span class="badge bg-warning text-dark">{{ tracking.contract.status }}</span></td>
-                <td><code>{{ tracking.tracking_number }}</code></td>
+                <td>
+                    <a href="{% url 'buybackprogram:contract_details' contract_title=tracking.tracking_number %}">
+                        <code>{{ tracking.tracking_number }}</code>
+                    </a>
+                </td>
                 <td>{{ tracking.contract.price|custom_number_format:2|price }}</td>
                 <td>
                     {% for note in tracking.contract.notes %}
                         <i style="color:{{ note.color }};" class="fas {{ note.icon }}" title="{{ note.message }}"></i>
                     {% endfor %}
-                </td>
-                <td>
-                    <a class="btn btn-sm btn-outline-primary" href="{% url 'buybackprogram:contract_details' contract_title=tracking.tracking_number %}">
-                        {% trans "Details" %}
-                    </a>
                 </td>
             </tr>
             {% endif %}

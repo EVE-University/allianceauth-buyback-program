@@ -52,6 +52,7 @@ Section Order:
 ### Changed
 - Minimum eveuniverse version set to 2.0.0
 - Changed django-bootstrap-form to django-bootstrap5
+- Changed stats contract link to the tracking number, removed the standalone button.
 ### Fixed
 - Added Rampancy Data Dump to red loot NPC price list, closes #111
 - Added missing ISK mark, fixes #94

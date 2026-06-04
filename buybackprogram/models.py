@@ -452,6 +452,67 @@ class Owner(models.Model):
         if is_new_contract:
             self._set_reverse_contract_notifications(tracking, contract_obj)
 
+            # Discord notifications
+            notifications = ContractNotification.objects.filter(contract=contract_obj)
+            notes = str()
+            if notifications:
+                for note in notifications:
+                    notes += str(note.message)
+                    notes += "\n\n"
+
+            assigned_from = EveEntity.objects.resolve_name(contract_obj.issuer_id)
+
+            if tracking.program.is_corporation:
+                assigned_to = str(tracking.program.owner.corporation)
+            else:
+                assigned_to = tracking.program.owner.character.character.character_name
+
+            reverse_items = ReverseTrackingItem.objects.filter(
+                tracking=tracking
+            ).select_related("eve_type")
+            contract_items_str = "\n".join(
+                f"{i.eve_type.name} x {i.quantity}" for i in reverse_items
+            )
+
+            user_message = {
+                "contract": contract_obj,
+                "tracking": tracking,
+                "notes": notes,
+                "title": "New reverse buyback request for program {0}".format(
+                    tracking.program.name
+                ),
+                "color": 0x5BC0DE,
+                "value": intcomma(int(contract_obj.price)),
+                "assigned_from": assigned_from,
+                "assigned_to": assigned_to,
+                "contract_items": contract_items_str,
+                "is_reverse": True,
+            }
+
+            if tracking.program.discord_dm_notification:
+                send_user_notification(
+                    user=self.user,
+                    level="success",
+                    message=user_message,
+                )
+            else:
+                logger.debug(
+                    "Reverse program owner does not want DM notifications, passing"
+                )
+
+            if tracking.program.discord_channel_notification:
+                logger.debug(
+                    "Reverse program wants channel notification, attempting to send via webhook"
+                )
+                send_message_to_discord_channel(
+                    webhook=tracking.program.discord_channel_notification,
+                    message=user_message,
+                )
+            else:
+                logger.debug(
+                    "Reverse program owner does not want channel notifications, passing"
+                )
+
     def update_hangar_divisions_esi(self, token):
         """Fetches corporation hangar division names from ESI and updates the cache."""
         logger.debug(f"Updating hangar division names for {self.corporation}")

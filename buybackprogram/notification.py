@@ -96,9 +96,14 @@ def send_user_notification(user: User, level: str, message: dict) -> None:
     contract = message["contract"]
     tracking = message["tracking"]
 
-    contract_path = reverse(
-        "buybackprogram:contract_details", args=[tracking.tracking_number]
-    )
+    if message.get("is_reverse"):
+        contract_path = reverse(
+            "buybackprogram:reverse_contract_details", args=[tracking.tracking_number]
+        )
+    else:
+        contract_path = reverse(
+            "buybackprogram:contract_details", args=[tracking.tracking_number]
+        )
     contract_url = f"{settings.SITE_URL}{contract_path}"
 
     msg = (

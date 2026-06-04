@@ -78,6 +78,13 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
   - Players submit buy requests and receive a tracking number
   - Stock automatically synced from ESI corporation assets
   - Supports public access without login
+  - Restrict visibility to groups and states (same as normal programs)
+  - Manager program statistics page showing all buy requests
+  - Individual contract detail pages with item comparison and notifications
+- Security:
+  - Tracking detail pages restricted to issuer and managers by default
+  - Group and state visibility restrictions on all program types
+  - Ownership checks on all management actions
 
 ## Installation
 
@@ -163,10 +170,6 @@ CELERYBEAT_SCHEDULE['buybackprogram_update_all_hangars'] = {
     'task': 'buybackprogram.tasks.update_all_hangars',
     'schedule': crontab(minute='*/30'),
 }
-CELERYBEAT_SCHEDULE['buybackprogram_update_all_reverse_contracts'] = {
-    'task': 'buybackprogram.tasks.update_all_reverse_contracts',
-    'schedule': crontab(minute='*/30'),
-}
 ```
 
 #### Additional settings
@@ -187,6 +190,7 @@ BUYBACKPROGRAM_PRICE_INSTANT_PRICES | On default we use top 5% average prices. S
 BUYBACKPROGRAM_PRICE_JANICE_API_KEY | The API key to access Janice API. | `null` | `G9KwKq3465588VPd6747t95Zh94q3W2E`
 BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT | Time limit to remove unlinked tracking objects from the database. Set to 0 to never purge any tracking objects. | 48 | Any number in hours
 BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS | Determines if we will track and store contracts that starts with the prefill phrase but do not have any actual tracking hits in database | True | `True`, `False`
+BUYBACKPROGRAM_RESTRICT_TRACKING_DETAILS | When True, only the contract issuer and managers can view tracking detail pages via direct URL. Set to False to allow any authenticated basic_access user to view any tracking detail. | False | `True`, `False`
 
 Note: If you change your price source for an old install you need to wait for the price update task to run or manually run it to update your current database prices.
 
