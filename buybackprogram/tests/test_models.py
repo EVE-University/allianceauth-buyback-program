@@ -4,7 +4,6 @@ from django.db import IntegrityError
 from django.test import TestCase
 from eveuniverse.models import EveType
 
-from app_utils.esi import EsiStatus
 from app_utils.testing import NoSocketsTestCase
 
 from buybackprogram.models import Contract
@@ -159,13 +158,12 @@ class TestOwnersUpdateContractFromEsi(NoSocketsTestCase):
 
 
 @patch(MODULE_PATH + ".EveEntity.objects.resolve_name", spec=True)
-@patch(MODULE_PATH + ".fetch_esi_status")
 @patch(MODULE_PATH + ".esi")
 class TestOwnerGetLocationName(NoSocketsTestCase):
     """
     _get_location_name(self, token, structid) — token is the first positional arg.
     NPC stations (id <= 100_000_000) use resolve_name.
-    Player structures use ESI. ESI-down returns "Esi status Unknown".
+    Player structures use ESI.
     """
 
     @classmethod
@@ -179,18 +177,12 @@ class TestOwnerGetLocationName(NoSocketsTestCase):
         token.valid_access_token.return_value = "fake-token"
         return token
 
-    def test_should_return_name_for_station(
-        self, mock_esi, mock_fetch_esi_status, mock_resolve_name
-    ):
-        mock_fetch_esi_status.return_value = EsiStatus(True, 99, 99)
+    def test_should_return_name_for_station(self, mock_esi, mock_resolve_name):
         mock_resolve_name.return_value = "Jita 4-4"
         result = self.owner._get_location_name(self._make_token(), 60003760)
         self.assertEqual(result, "Jita 4-4")
 
-    def test_should_return_name_for_structure(
-        self, mock_esi, mock_fetch_esi_status, mock_resolve_name
-    ):
-        mock_fetch_esi_status.return_value = EsiStatus(True, 99, 99)
+    def test_should_return_name_for_structure(self, mock_esi, mock_resolve_name):
         structure_res = MagicMock()
         structure_res.results.return_value = MagicMock(name="My structure")
         structure_res.results.return_value.__getitem__ = (
@@ -203,18 +195,9 @@ class TestOwnerGetLocationName(NoSocketsTestCase):
         # Result is either the structure name or "Unknown" depending on ESI response parsing
         self.assertIsInstance(result, str)
 
-    def test_should_return_unknown_when_esi_is_down(
-        self, mock_esi, mock_fetch_esi_status, mock_resolve_name
-    ):
-        mock_fetch_esi_status.return_value = EsiStatus(False, 99, 99)
-        result = self.owner._get_location_name(self._make_token(), 60003760)
-        # Returns "Esi status Unknown" when ESI is down
-        self.assertIn("Unknown", result)
-
     def test_should_return_unknown_when_structure_endpoint_raises(
-        self, mock_esi, mock_fetch_esi_status, mock_resolve_name
+        self, mock_esi, mock_resolve_name
     ):
-        mock_fetch_esi_status.return_value = EsiStatus(True, 99, 99)
         mock_esi.client.Universe.GetUniverseStructuresStructureId.return_value.results.side_effect = (
             OSError
         )
