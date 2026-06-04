@@ -1,623 +1,915 @@
-.allianceauth-buyback-program-plugin .buy-value-True{
-	color: green !important;
+/* ==========================================================================
+   Alliance Auth Buyback Program — Dark Theme
+   Tuned for the Darkly Bootstrap 5 Alliance Auth theme.
+   Darkly palette: bg ~#222, surface ~#303030, text ~#adb5bd/#fff,
+   accent #375a7f, success #00bc8c, warning #f39c12, danger #e74c3c.
+   ========================================================================== */
 
+/* --------------------------------------------------------------------------
+   Variables
+   -------------------------------------------------------------------------- */
+:root {
+  --bbp-bg:            #222222;
+  --bbp-surface:       #2d2d2d;
+  --bbp-surface-2:     #353535;
+  --bbp-white:         #2d2d2d;
+  --bbp-card-shadow:   0 1px 4px rgba(0, 0, 0, 0.4);
+  --bbp-card-shadow-hover: 0 3px 12px rgba(0, 0, 0, 0.55);
+  --bbp-radius:        0.5rem;
+  --bbp-radius-sm:     0.3rem;
+  --bbp-border:        rgba(255, 255, 255, 0.08);
+  --bbp-accent:        #375a7f;
+  --bbp-accent-hover:  #2e4d6e;
+  --bbp-success:       #00bc8c;
+  --bbp-warning:       #f39c12;
+  --bbp-danger:        #e74c3c;
+  --bbp-text:          #e0e0e0;
+  --bbp-text-muted:    #adb5bd;
+  --bbp-text-light:    #6c757d;
+  --bbp-hero-from:     #1a2535;
+  --bbp-hero-to:       #243447;
+  --bbp-transition:    all 0.15s ease;
 }
 
-.allianceauth-buyback-program-plugin .tooltip {
-  position: relative;
-  display: inline-block;
-  border-bottom: 1px dotted black;
+/* --------------------------------------------------------------------------
+   Page wrapper
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin {
+  margin: 16px;
 }
 
-.allianceauth-buyback-program-plugin .tooltip .tooltiptext {
-  visibility: hidden;
-  width: 120px;
-  background-color: black;
+/* --------------------------------------------------------------------------
+   Hero / Banner card
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .bbp-hero {
+  background: linear-gradient(135deg, var(--bbp-hero-from) 0%, var(--bbp-hero-to) 100%);
+  border: none;
+  border-radius: var(--bbp-radius);
+  box-shadow: var(--bbp-card-shadow);
   color: #fff;
-  text-align: center;
-  border-radius: 6px;
-  padding: 5px 0;
-
-  /* Position the tooltip */
-  position: absolute;
-  z-index: 1;
-  bottom: 100%;
-  left: 50%;
-  margin-left: -60px;
-}
-
-.allianceauth-buyback-program-plugin .tooltip:hover .tooltiptext {
-  visibility: visible;
-}
-
-.allianceauth-buyback-program-plugin .item-icon{
-  height: 25px !important;
-  padding-right: 5px;
-}
-
-.allianceauth-buyback-program-plugin label, .allianceauth-buyback-program-plugin .dataTables_info, .allianceauth-buyback-program-plugin .paginate_button{
-  color: white !important;
-}
-
-/* Styles for datatables in dark mode */
-@charset "UTF-8";
-table.dataTable td.dt-control {
-  text-align: center;
-  cursor: pointer;
-}
-table.dataTable td.dt-control:before {
-  height: 1em;
-  width: 1em;
-  margin-top: -9px;
-  display: inline-block;
-  color: white;
-  border: 0.15em solid white;
-  border-radius: 1em;
-  box-shadow: 0 0 0.2em #444;
-  box-sizing: content-box;
-  text-align: center;
-  text-indent: 0 !important;
-  font-family: "Courier New", Courier, monospace;
-  line-height: 1em;
-  content: "+";
-  background-color: #31b131;
-}
-table.dataTable tr.dt-hasChild td.dt-control:before {
-  content: "-";
-  background-color: #d33333;
-}
-
-table.dataTable thead > tr > th.sorting, table.dataTable thead > tr > th.sorting_asc, table.dataTable thead > tr > th.sorting_desc, table.dataTable thead > tr > th.sorting_asc_disabled, table.dataTable thead > tr > th.sorting_desc_disabled,
-table.dataTable thead > tr > td.sorting,
-table.dataTable thead > tr > td.sorting_asc,
-table.dataTable thead > tr > td.sorting_desc,
-table.dataTable thead > tr > td.sorting_asc_disabled,
-table.dataTable thead > tr > td.sorting_desc_disabled {
-  cursor: pointer;
+  margin-bottom: 1.5rem;
+  overflow: hidden;
+  padding: 1.75rem 2rem;
   position: relative;
-  padding-right: 26px;
 }
-table.dataTable thead > tr > th.sorting:before, table.dataTable thead > tr > th.sorting:after, table.dataTable thead > tr > th.sorting_asc:before, table.dataTable thead > tr > th.sorting_asc:after, table.dataTable thead > tr > th.sorting_desc:before, table.dataTable thead > tr > th.sorting_desc:after, table.dataTable thead > tr > th.sorting_asc_disabled:before, table.dataTable thead > tr > th.sorting_asc_disabled:after, table.dataTable thead > tr > th.sorting_desc_disabled:before, table.dataTable thead > tr > th.sorting_desc_disabled:after,
-table.dataTable thead > tr > td.sorting:before,
-table.dataTable thead > tr > td.sorting:after,
-table.dataTable thead > tr > td.sorting_asc:before,
-table.dataTable thead > tr > td.sorting_asc:after,
-table.dataTable thead > tr > td.sorting_desc:before,
-table.dataTable thead > tr > td.sorting_desc:after,
-table.dataTable thead > tr > td.sorting_asc_disabled:before,
-table.dataTable thead > tr > td.sorting_asc_disabled:after,
-table.dataTable thead > tr > td.sorting_desc_disabled:before,
-table.dataTable thead > tr > td.sorting_desc_disabled:after {
+
+.allianceauth-buyback-program-plugin .bbp-hero::after {
+  content: "\f07a";
+  font-family: "Font Awesome 5 Free";
+  font-weight: 900;
+  font-size: 9rem;
+  color: rgba(255, 255, 255, 0.04);
   position: absolute;
-  display: block;
-  opacity: 0.125;
-  right: 10px;
-  line-height: 9px;
-  font-size: 0.8em;
-}
-table.dataTable thead > tr > th.sorting:before, table.dataTable thead > tr > th.sorting_asc:before, table.dataTable thead > tr > th.sorting_desc:before, table.dataTable thead > tr > th.sorting_asc_disabled:before, table.dataTable thead > tr > th.sorting_desc_disabled:before,
-table.dataTable thead > tr > td.sorting:before,
-table.dataTable thead > tr > td.sorting_asc:before,
-table.dataTable thead > tr > td.sorting_desc:before,
-table.dataTable thead > tr > td.sorting_asc_disabled:before,
-table.dataTable thead > tr > td.sorting_desc_disabled:before {
-  bottom: 50%;
-  content: "▲";
-}
-table.dataTable thead > tr > th.sorting:after, table.dataTable thead > tr > th.sorting_asc:after, table.dataTable thead > tr > th.sorting_desc:after, table.dataTable thead > tr > th.sorting_asc_disabled:after, table.dataTable thead > tr > th.sorting_desc_disabled:after,
-table.dataTable thead > tr > td.sorting:after,
-table.dataTable thead > tr > td.sorting_asc:after,
-table.dataTable thead > tr > td.sorting_desc:after,
-table.dataTable thead > tr > td.sorting_asc_disabled:after,
-table.dataTable thead > tr > td.sorting_desc_disabled:after {
+  right: 2rem;
   top: 50%;
-  content: "▼";
+  transform: translateY(-50%);
+  pointer-events: none;
+  line-height: 1;
 }
-table.dataTable thead > tr > th.sorting_asc:before, table.dataTable thead > tr > th.sorting_desc:after,
-table.dataTable thead > tr > td.sorting_asc:before,
-table.dataTable thead > tr > td.sorting_desc:after {
-  opacity: 0.6;
+
+.allianceauth-buyback-program-plugin .bbp-hero h1,
+.allianceauth-buyback-program-plugin .bbp-hero h2,
+.allianceauth-buyback-program-plugin .bbp-hero h3 {
+  color: #fff;
+  font-weight: 700;
+  margin: 0 0 0.3rem;
 }
-table.dataTable thead > tr > th.sorting_desc_disabled:after, table.dataTable thead > tr > th.sorting_asc_disabled:before,
-table.dataTable thead > tr > td.sorting_desc_disabled:after,
-table.dataTable thead > tr > td.sorting_asc_disabled:before {
+
+.allianceauth-buyback-program-plugin .bbp-hero p {
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.9rem;
+  margin: 0;
+}
+
+/* --------------------------------------------------------------------------
+   Cards
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .card {
+  background: var(--bbp-surface) !important;
+  border: 1px solid var(--bbp-border) !important;
+  border-radius: var(--bbp-radius);
+  box-shadow: var(--bbp-card-shadow);
+  margin-bottom: 1.25rem;
+  overflow: hidden;
+  transition: var(--bbp-transition);
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .card:hover {
+  box-shadow: var(--bbp-card-shadow-hover);
+}
+
+.allianceauth-buyback-program-plugin .card-header {
+  background: var(--bbp-surface-2) !important;
+  border-bottom: 1px solid var(--bbp-border) !important;
+  color: var(--bbp-text) !important;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 0.85rem 1.25rem;
+}
+
+.allianceauth-buyback-program-plugin .card-header h5,
+.allianceauth-buyback-program-plugin .card-header h4 {
+  color: var(--bbp-text) !important;
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.allianceauth-buyback-program-plugin .card-body {
+  padding: 1.15rem 1.25rem;
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .card-footer {
+  background: var(--bbp-bg) !important;
+  border-top: 1px solid var(--bbp-border) !important;
+  color: var(--bbp-text-muted) !important;
+  font-size: 0.83rem;
+  padding: 0.6rem 1.25rem;
+}
+
+/* Success / info cards */
+.allianceauth-buyback-program-plugin .card.text-white.bg-success {
+  background: linear-gradient(135deg, #007a5c 0%, #006650 100%) !important;
+  border: none !important;
+}
+
+.allianceauth-buyback-program-plugin .card.bg-info {
+  background: linear-gradient(135deg, #2c5f7a 0%, #245070 100%) !important;
+  border: none !important;
+}
+
+/* Flat stat tile (bg-light in light theme) */
+.allianceauth-buyback-program-plugin .card.border-0.bg-light {
+  background: var(--bbp-surface-2) !important;
+  border: 1px solid var(--bbp-border) !important;
+  color: var(--bbp-text) !important;
+}
+
+.allianceauth-buyback-program-plugin .card.border-0.bg-light .text-muted {
+  color: var(--bbp-text-muted) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Text colours — override Bootstrap defaults that go invisible on dark bg
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin,
+.allianceauth-buyback-program-plugin p,
+.allianceauth-buyback-program-plugin span,
+.allianceauth-buyback-program-plugin div,
+.allianceauth-buyback-program-plugin td,
+.allianceauth-buyback-program-plugin th {
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .text-muted,
+.allianceauth-buyback-program-plugin small.text-muted {
+  color: var(--bbp-text-muted) !important;
+}
+
+.allianceauth-buyback-program-plugin .fw-semibold,
+.allianceauth-buyback-program-plugin .fw-bold {
+  color: #ffffff !important;
+}
+
+/* Row dividers in card list rows */
+.allianceauth-buyback-program-plugin .border-bottom {
+  border-bottom-color: var(--bbp-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Tables
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .table {
+  font-size: 0.88rem;
+  margin-bottom: 0;
+  color: var(--bbp-text);
+  --bs-table-bg: transparent;
+  --bs-table-striped-bg: rgba(255,255,255,0.03);
+  --bs-table-hover-bg: rgba(55, 90, 127, 0.12);
+  --bs-table-border-color: var(--bbp-border);
+}
+
+.allianceauth-buyback-program-plugin .table thead th {
+  background: var(--bbp-bg) !important;
+  border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+  color: var(--bbp-text-muted) !important;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 0.65rem 0.9rem;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.allianceauth-buyback-program-plugin .table tbody td {
+  padding: 0.72rem 0.9rem;
+  vertical-align: middle;
+  color: var(--bbp-text);
+  border-color: var(--bbp-border);
+}
+
+.allianceauth-buyback-program-plugin .table tbody tr {
+  border-bottom: 1px solid var(--bbp-border);
+}
+
+.allianceauth-buyback-program-plugin .table tbody tr:last-child {
+  border-bottom: none;
+}
+
+.allianceauth-buyback-program-plugin .table tbody tr:hover > * {
+  background-color: rgba(55, 90, 127, 0.12);
+}
+
+.allianceauth-buyback-program-plugin .table tfoot td,
+.allianceauth-buyback-program-plugin .table tfoot th {
+  background: var(--bbp-bg) !important;
+  border-top: 1px solid rgba(255,255,255,0.12) !important;
+  font-weight: 700;
+  padding: 0.65rem 0.9rem;
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .table-active {
+  --bs-table-active-bg: rgba(255,255,255,0.06);
+}
+
+/* --------------------------------------------------------------------------
+   Badges
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .badge {
+  border-radius: 2rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 0.28em 0.7em;
+}
+
+.allianceauth-buyback-program-plugin .badge.bg-secondary {
+  background: #444 !important;
+  color: #ccc !important;
+}
+
+.allianceauth-buyback-program-plugin .badge.bg-success {
+  background: #004d3a !important;
+  color: #00e6ac !important;
+}
+
+.allianceauth-buyback-program-plugin .badge.bg-warning {
+  background: #5c3d00 !important;
+  color: #ffc107 !important;
+}
+
+.allianceauth-buyback-program-plugin .badge.bg-danger {
+  background: #5c1a1a !important;
+  color: #ff8080 !important;
+}
+
+.allianceauth-buyback-program-plugin .badge.bg-info {
+  background: #1c3d4f !important;
+  color: #63d8f1 !important;
+}
+
+.allianceauth-buyback-program-plugin .badge.bg-primary {
+  background: #1e3a5c !important;
+  color: #7fb3e8 !important;
+}
+
+.allianceauth-buyback-program-plugin .badge.bg-light {
+  background: #3a3a3a !important;
+  color: var(--bbp-text) !important;
+  border: 1px solid var(--bbp-border) !important;
+}
+
+.allianceauth-buyback-program-plugin .badge.text-dark {
+  color: var(--bbp-text) !important;
+}
+
+/* --------------------------------------------------------------------------
+   Buttons
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .btn {
+  border-radius: var(--bbp-radius-sm);
+  font-size: 0.82rem;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  padding: 0.3rem 0.75rem;
+  transition: var(--bbp-transition);
+}
+
+.allianceauth-buyback-program-plugin .btn-sm {
+  font-size: 0.77rem;
+  padding: 0.22rem 0.6rem;
+}
+
+.allianceauth-buyback-program-plugin .btn-success {
+  background-color: var(--bbp-success);
+  border-color: var(--bbp-success);
+  color: #fff;
+}
+.allianceauth-buyback-program-plugin .btn-success:hover {
+  background-color: #009e76;
+  border-color: #009e76;
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-danger {
+  background-color: var(--bbp-danger);
+  border-color: var(--bbp-danger);
+  color: #fff;
+}
+.allianceauth-buyback-program-plugin .btn-danger:hover {
+  background-color: #c0392b;
+  border-color: #c0392b;
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-warning {
+  background-color: var(--bbp-warning);
+  border-color: var(--bbp-warning);
+  color: #fff;
+}
+.allianceauth-buyback-program-plugin .btn-warning:hover {
+  background-color: #d68910;
+  border-color: #d68910;
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-primary {
+  background-color: var(--bbp-accent);
+  border-color: var(--bbp-accent);
+  color: #fff;
+}
+.allianceauth-buyback-program-plugin .btn-primary:hover {
+  background-color: var(--bbp-accent-hover);
+  border-color: var(--bbp-accent-hover);
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-secondary {
+  background-color: #444;
+  border-color: #555;
+  color: #ccc;
+}
+.allianceauth-buyback-program-plugin .btn-secondary:hover {
+  background-color: #505050;
+  border-color: #666;
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-outline-secondary {
+  border-color: #555;
+  color: #adb5bd;
+}
+.allianceauth-buyback-program-plugin .btn-outline-secondary:hover {
+  background-color: #444;
+  border-color: #666;
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-outline-warning {
+  border-color: var(--bbp-warning);
+  color: var(--bbp-warning);
+}
+.allianceauth-buyback-program-plugin .btn-outline-warning:hover {
+  background-color: var(--bbp-warning);
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-outline-danger {
+  border-color: var(--bbp-danger);
+  color: var(--bbp-danger);
+}
+.allianceauth-buyback-program-plugin .btn-outline-danger:hover {
+  background-color: var(--bbp-danger);
+  color: #fff;
+}
+
+.allianceauth-buyback-program-plugin .btn-outline-primary {
+  border-color: var(--bbp-accent);
+  color: #7fb3e8;
+}
+.allianceauth-buyback-program-plugin .btn-outline-primary:hover {
+  background-color: var(--bbp-accent);
+  color: #fff;
+}
+
+/* --------------------------------------------------------------------------
+   Alerts
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .alert {
+  border: none;
+  border-left: 4px solid;
+  border-radius: var(--bbp-radius-sm);
+  font-size: 0.87rem;
+  padding: 0.75rem 1rem;
+}
+
+.allianceauth-buyback-program-plugin .alert-info {
+  background: #1c3545;
+  border-left-color: #375a7f;
+  color: #a8d4ec;
+}
+
+.allianceauth-buyback-program-plugin .alert-success {
+  background: #0d2e25;
+  border-left-color: var(--bbp-success);
+  color: #7ddfc4;
+}
+
+.allianceauth-buyback-program-plugin .alert-warning {
+  background: #3a2600;
+  border-left-color: var(--bbp-warning);
+  color: #f5c97a;
+}
+
+.allianceauth-buyback-program-plugin .alert-danger {
+  background: #3c1515;
+  border-left-color: var(--bbp-danger);
+  color: #f5a0a0;
+}
+
+.allianceauth-buyback-program-plugin .alert-secondary {
+  background: #2d2d2d;
+  border-left-color: #555;
+  color: var(--bbp-text-muted);
+}
+
+/* --------------------------------------------------------------------------
+   Forms
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .form-control,
+.allianceauth-buyback-program-plugin .form-select {
+  background-color: #1a1a1a;
+  border: 1px solid #555;
+  border-radius: var(--bbp-radius-sm);
+  color: var(--bbp-text);
+  font-size: 0.88rem;
+  transition: var(--bbp-transition);
+}
+
+.allianceauth-buyback-program-plugin .form-control:focus,
+.allianceauth-buyback-program-plugin .form-select:focus {
+  background-color: #1a1a1a;
+  border-color: var(--bbp-accent);
+  box-shadow: 0 0 0 0.2rem rgba(55, 90, 127, 0.35);
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .form-control::placeholder {
+  color: #666;
+}
+
+.allianceauth-buyback-program-plugin label {
+  color: var(--bbp-text) !important;
+  font-size: 0.84rem;
+  font-weight: 600;
+  margin-bottom: 0.3rem;
+}
+
+/* --------------------------------------------------------------------------
+   Modals
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .modal-content {
+  background-color: var(--bbp-surface);
+  border: 1px solid var(--bbp-border);
+  border-radius: var(--bbp-radius);
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .modal-header {
+  background: var(--bbp-surface-2);
+  border-bottom: 1px solid var(--bbp-border);
+}
+
+.allianceauth-buyback-program-plugin .modal-header .modal-title {
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .modal-footer {
+  background: var(--bbp-surface-2);
+  border-top: 1px solid var(--bbp-border);
+}
+
+/* --------------------------------------------------------------------------
+   List groups
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .list-group-item {
+  background-color: var(--bbp-surface);
+  border-color: var(--bbp-border);
+  color: var(--bbp-text);
+  font-size: 0.87rem;
+  padding: 0.6rem 1rem;
+  transition: background-color 0.1s ease;
+}
+
+.allianceauth-buyback-program-plugin .list-group-item:hover {
+  background-color: var(--bbp-surface-2);
+}
+
+/* --------------------------------------------------------------------------
+   Tabs (nav-tabs)
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .nav-tabs {
+  border-bottom-color: var(--bbp-border);
+}
+
+.allianceauth-buyback-program-plugin .nav-tabs .nav-link {
+  color: var(--bbp-text-muted);
+  border-color: transparent;
+}
+
+.allianceauth-buyback-program-plugin .nav-tabs .nav-link:hover {
+  border-color: var(--bbp-border);
+  color: var(--bbp-text);
+}
+
+.allianceauth-buyback-program-plugin .nav-tabs .nav-link.active {
+  background-color: var(--bbp-surface);
+  border-color: var(--bbp-border) var(--bbp-border) var(--bbp-surface);
+  color: #fff;
+}
+
+/* --------------------------------------------------------------------------
+   Code / tracking numbers
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin code {
+  background: #1a1a1a;
+  border-radius: var(--bbp-radius-sm);
+  color: #a8d4ec;
+  font-size: 0.85rem;
+  padding: 0.12em 0.45em;
+}
+
+.allianceauth-buyback-program-plugin [style*="font-family: monospace"],
+.allianceauth-buyback-program-plugin span[style*="monospace"] {
+  background: #1a1a1a;
+  border-radius: var(--bbp-radius-sm);
+  color: #a8d4ec;
+  font-size: 0.85rem;
+  padding: 0.12em 0.45em;
+}
+
+/* --------------------------------------------------------------------------
+   Section headings
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .bbp-section-title {
+  color: #fff;
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin-bottom: 0.15rem;
+}
+
+.allianceauth-buyback-program-plugin .bbp-section-subtitle {
+  color: var(--bbp-text-muted);
+  font-size: 0.82rem;
+  margin-bottom: 1rem;
+}
+
+/* --------------------------------------------------------------------------
+   Settings icons
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .fas[title] {
+  cursor: help;
+  font-size: 0.9rem;
+  margin-right: 3px;
+  opacity: 0.85;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+
+.allianceauth-buyback-program-plugin .fas[title]:hover {
+  opacity: 1;
+  transform: scale(1.2);
+}
+
+/* --------------------------------------------------------------------------
+   Item icon
+   -------------------------------------------------------------------------- */
+.allianceauth-buyback-program-plugin .item-icon {
+  border-radius: 4px;
+  height: 28px !important;
+  padding-right: 6px;
+}
+
+/* --------------------------------------------------------------------------
+   Navbar menu chips (dark variants)
+   -------------------------------------------------------------------------- */
+.bbp-nav-link {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.bbp-nav-btn {
+  align-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--bbp-radius-sm, 0.3rem);
+  display: inline-flex;
+  font-size: 0.82rem;
+  font-weight: 500;
+  gap: 0.35rem;
+  letter-spacing: 0.01em;
+  line-height: 1.45;
+  margin: 0.15rem 0.1rem;
+  padding: 0.34rem 0.85rem;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.bbp-nav-btn-nav {
+  background-color: #3a3a3a;
+  border-color: #555;
+  color: #ccc;
+}
+.bbp-nav-btn-nav:hover,
+.bbp-nav-btn-nav:focus {
+  background-color: #484848;
+  border-color: #666;
+  color: #fff;
+}
+
+.bbp-nav-btn-primary {
+  background-color: var(--bbp-success);
+  border-color: var(--bbp-success);
+  color: #fff;
+}
+.bbp-nav-btn-primary:hover,
+.bbp-nav-btn-primary:focus {
+  background-color: #009e76;
+  border-color: #009e76;
+  color: #fff;
+}
+
+.bbp-nav-btn-manage {
+  background-color: var(--bbp-accent);
+  border-color: var(--bbp-accent);
+  color: #fff;
+}
+.bbp-nav-btn-manage:hover,
+.bbp-nav-btn-manage:focus {
+  background-color: var(--bbp-accent-hover);
+  border-color: var(--bbp-accent-hover);
+  color: #fff;
+}
+
+.bbp-nav-link.dropdown-toggle::after {
   display: none;
 }
-table.dataTable thead > tr > th:active,
-table.dataTable thead > tr > td:active {
-  outline: none;
+
+.bbp-nav-dropdown {
+  background-color: var(--bbp-surface);
+  border: 1px solid var(--bbp-border);
+  border-radius: var(--bbp-radius-sm);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  font-size: 0.85rem;
+  margin-top: 0.35rem;
+  padding: 0.3rem;
 }
 
-div.dataTables_scrollBody table.dataTable thead > tr > th:before, div.dataTables_scrollBody table.dataTable thead > tr > th:after,
-div.dataTables_scrollBody table.dataTable thead > tr > td:before,
-div.dataTables_scrollBody table.dataTable thead > tr > td:after {
-  display: none;
+.bbp-nav-dropdown .dropdown-item {
+  border-radius: var(--bbp-radius-sm);
+  color: var(--bbp-text);
+  font-weight: 500;
+  padding: 0.45rem 0.7rem;
 }
 
-div.dataTables_processing {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 200px;
-  margin-left: -100px;
-  margin-top: -26px;
-  text-align: center;
-  padding: 2px;
-}
-div.dataTables_processing > div:last-child {
-  position: relative;
-  width: 80px;
-  height: 15px;
-  margin: 1em auto;
-}
-div.dataTables_processing > div:last-child > div {
-  position: absolute;
-  top: 0;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: #0d6efd;
-  animation-timing-function: cubic-bezier(0, 1, 1, 0);
-}
-div.dataTables_processing > div:last-child > div:nth-child(1) {
-  left: 8px;
-  animation: datatables-loader-1 0.6s infinite;
-}
-div.dataTables_processing > div:last-child > div:nth-child(2) {
-  left: 8px;
-  animation: datatables-loader-2 0.6s infinite;
-}
-div.dataTables_processing > div:last-child > div:nth-child(3) {
-  left: 32px;
-  animation: datatables-loader-2 0.6s infinite;
-}
-div.dataTables_processing > div:last-child > div:nth-child(4) {
-  left: 56px;
-  animation: datatables-loader-3 0.6s infinite;
+.bbp-nav-dropdown .dropdown-item:hover,
+.bbp-nav-dropdown .dropdown-item:focus {
+  background-color: rgba(55, 90, 127, 0.3);
+  color: #7fb3e8;
 }
 
-@keyframes datatables-loader-1 {
-  0% {
-    transform: scale(0);
-  }
-  100% {
-    transform: scale(1);
-  }
-}
-@keyframes datatables-loader-3 {
-  0% {
-    transform: scale(1);
-  }
-  100% {
-    transform: scale(0);
-  }
-}
-@keyframes datatables-loader-2 {
-  0% {
-    transform: translate(0, 0);
-  }
-  100% {
-    transform: translate(24px, 0);
-  }
-}
-table.dataTable.nowrap th, table.dataTable.nowrap td {
-  white-space: nowrap;
-}
-table.dataTable th.dt-left,
-table.dataTable td.dt-left {
-  text-align: left;
-}
-table.dataTable th.dt-center,
-table.dataTable td.dt-center,
-table.dataTable td.dataTables_empty {
-  text-align: center;
-}
-table.dataTable th.dt-right,
-table.dataTable td.dt-right {
-  text-align: right;
-}
-table.dataTable th.dt-justify,
-table.dataTable td.dt-justify {
-  text-align: justify;
-}
-table.dataTable th.dt-nowrap,
-table.dataTable td.dt-nowrap {
-  white-space: nowrap;
-}
-table.dataTable thead th,
-table.dataTable thead td,
-table.dataTable tfoot th,
-table.dataTable tfoot td {
-  text-align: left;
-}
-table.dataTable thead th.dt-head-left,
-table.dataTable thead td.dt-head-left,
-table.dataTable tfoot th.dt-head-left,
-table.dataTable tfoot td.dt-head-left {
-  text-align: left;
-}
-table.dataTable thead th.dt-head-center,
-table.dataTable thead td.dt-head-center,
-table.dataTable tfoot th.dt-head-center,
-table.dataTable tfoot td.dt-head-center {
-  text-align: center;
-}
-table.dataTable thead th.dt-head-right,
-table.dataTable thead td.dt-head-right,
-table.dataTable tfoot th.dt-head-right,
-table.dataTable tfoot td.dt-head-right {
-  text-align: right;
-}
-table.dataTable thead th.dt-head-justify,
-table.dataTable thead td.dt-head-justify,
-table.dataTable tfoot th.dt-head-justify,
-table.dataTable tfoot td.dt-head-justify {
-  text-align: justify;
-}
-table.dataTable thead th.dt-head-nowrap,
-table.dataTable thead td.dt-head-nowrap,
-table.dataTable tfoot th.dt-head-nowrap,
-table.dataTable tfoot td.dt-head-nowrap {
-  white-space: nowrap;
-}
-table.dataTable tbody th.dt-body-left,
-table.dataTable tbody td.dt-body-left {
-  text-align: left;
-}
-table.dataTable tbody th.dt-body-center,
-table.dataTable tbody td.dt-body-center {
-  text-align: center;
-}
-table.dataTable tbody th.dt-body-right,
-table.dataTable tbody td.dt-body-right {
-  text-align: right;
-}
-table.dataTable tbody th.dt-body-justify,
-table.dataTable tbody td.dt-body-justify {
-  text-align: justify;
-}
-table.dataTable tbody th.dt-body-nowrap,
-table.dataTable tbody td.dt-body-nowrap {
-  white-space: nowrap;
-}
-
-/*
- * Table styles
- */
+/* --------------------------------------------------------------------------
+   DataTables — dark
+   -------------------------------------------------------------------------- */
 table.dataTable {
   width: 100%;
   margin: 0 auto;
   clear: both;
   border-collapse: separate;
   border-spacing: 0;
-  /*
-   * Header and footer styles
-   */
-  /*
-   * Body styles
-   */
+  color: var(--bbp-text);
 }
+
 table.dataTable thead th,
 table.dataTable tfoot th {
-  font-weight: bold;
+  font-weight: 700;
+  color: var(--bbp-text-muted);
 }
+
 table.dataTable thead th,
 table.dataTable thead td {
-  padding: 10px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.3);
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  padding: 10px 12px;
 }
-table.dataTable thead th:active,
-table.dataTable thead td:active {
-  outline: none;
-}
+
 table.dataTable tfoot th,
 table.dataTable tfoot td {
-  padding: 10px 10px 6px 10px;
-  border-top: 1px solid rgba(0, 0, 0, 0.3);
+  border-top: 1px solid rgba(255,255,255,0.1);
+  padding: 10px 12px 6px;
 }
+
 table.dataTable tbody tr {
   background-color: transparent;
+  transition: background-color 0.1s ease;
 }
+
+table.dataTable tbody tr:hover > * {
+  background-color: rgba(55, 90, 127, 0.15);
+}
+
 table.dataTable tbody tr.selected > * {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
+  box-shadow: inset 0 0 0 9999px var(--bbp-accent);
   color: white;
 }
-table.dataTable tbody tr.selected a {
-  color: #090a0b;
-}
-table.dataTable tbody th,
+
 table.dataTable tbody td {
-  padding: 8px 10px;
+  padding: 8px 12px;
+  color: var(--bbp-text);
 }
-table.dataTable.row-border tbody th, table.dataTable.row-border tbody td, table.dataTable.display tbody th, table.dataTable.display tbody td {
-  border-top: 1px solid rgba(0, 0, 0, 0.15);
+
+table.dataTable.row-border tbody th,
+table.dataTable.row-border tbody td,
+table.dataTable.display tbody th,
+table.dataTable.display tbody td {
+  border-top: 1px solid rgba(255,255,255,0.06);
 }
-table.dataTable.row-border tbody tr:first-child th,
-table.dataTable.row-border tbody tr:first-child td, table.dataTable.display tbody tr:first-child th,
-table.dataTable.display tbody tr:first-child td {
-  border-top: none;
+
+table.dataTable.stripe > tbody > tr.odd > * {
+  box-shadow: inset 0 0 0 9999px rgba(255,255,255,0.025);
 }
-table.dataTable.cell-border tbody th, table.dataTable.cell-border tbody td {
-  border-top: 1px solid rgba(0, 0, 0, 0.15);
-  border-right: 1px solid rgba(0, 0, 0, 0.15);
-}
-table.dataTable.cell-border tbody tr th:first-child,
-table.dataTable.cell-border tbody tr td:first-child {
-  border-left: 1px solid rgba(0, 0, 0, 0.15);
-}
-table.dataTable.cell-border tbody tr:first-child th,
-table.dataTable.cell-border tbody tr:first-child td {
-  border-top: none;
-}
-table.dataTable.stripe > tbody > tr.odd > *, table.dataTable.display > tbody > tr.odd > * {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.023);
-}
-table.dataTable.stripe > tbody > tr.odd.selected > *, table.dataTable.display > tbody > tr.odd.selected > * {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.hover > tbody > tr:hover > *, table.dataTable.display > tbody > tr:hover > * {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.035);
-}
-table.dataTable.hover > tbody > tr.selected:hover > *, table.dataTable.display > tbody > tr.selected:hover > * {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.order-column > tbody tr > .sorting_1,
-table.dataTable.order-column > tbody tr > .sorting_2,
-table.dataTable.order-column > tbody tr > .sorting_3, table.dataTable.display > tbody tr > .sorting_1,
-table.dataTable.display > tbody tr > .sorting_2,
-table.dataTable.display > tbody tr > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.019);
-}
-table.dataTable.order-column > tbody tr.selected > .sorting_1,
-table.dataTable.order-column > tbody tr.selected > .sorting_2,
-table.dataTable.order-column > tbody tr.selected > .sorting_3, table.dataTable.display > tbody tr.selected > .sorting_1,
-table.dataTable.display > tbody tr.selected > .sorting_2,
-table.dataTable.display > tbody tr.selected > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display > tbody > tr.odd > .sorting_1, table.dataTable.order-column.stripe > tbody > tr.odd > .sorting_1 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.054);
-}
-table.dataTable.display > tbody > tr.odd > .sorting_2, table.dataTable.order-column.stripe > tbody > tr.odd > .sorting_2 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.047);
-}
-table.dataTable.display > tbody > tr.odd > .sorting_3, table.dataTable.order-column.stripe > tbody > tr.odd > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.039);
-}
-table.dataTable.display > tbody > tr.odd.selected > .sorting_1, table.dataTable.order-column.stripe > tbody > tr.odd.selected > .sorting_1 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display > tbody > tr.odd.selected > .sorting_2, table.dataTable.order-column.stripe > tbody > tr.odd.selected > .sorting_2 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display > tbody > tr.odd.selected > .sorting_3, table.dataTable.order-column.stripe > tbody > tr.odd.selected > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display > tbody > tr.even > .sorting_1, table.dataTable.order-column.stripe > tbody > tr.even > .sorting_1 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.019);
-}
-table.dataTable.display > tbody > tr.even > .sorting_2, table.dataTable.order-column.stripe > tbody > tr.even > .sorting_2 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.011);
-}
-table.dataTable.display > tbody > tr.even > .sorting_3, table.dataTable.order-column.stripe > tbody > tr.even > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.003);
-}
-table.dataTable.display > tbody > tr.even.selected > .sorting_1, table.dataTable.order-column.stripe > tbody > tr.even.selected > .sorting_1 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display > tbody > tr.even.selected > .sorting_2, table.dataTable.order-column.stripe > tbody > tr.even.selected > .sorting_2 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display > tbody > tr.even.selected > .sorting_3, table.dataTable.order-column.stripe > tbody > tr.even.selected > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display tbody tr:hover > .sorting_1, table.dataTable.order-column.hover tbody tr:hover > .sorting_1 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.082);
-}
-table.dataTable.display tbody tr:hover > .sorting_2, table.dataTable.order-column.hover tbody tr:hover > .sorting_2 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.074);
-}
-table.dataTable.display tbody tr:hover > .sorting_3, table.dataTable.order-column.hover tbody tr:hover > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px rgba(0, 0, 0, 0.062);
-}
-table.dataTable.display tbody tr:hover.selected > .sorting_1, table.dataTable.order-column.hover tbody tr:hover.selected > .sorting_1 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display tbody tr:hover.selected > .sorting_2, table.dataTable.order-column.hover tbody tr:hover.selected > .sorting_2 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
-table.dataTable.display tbody tr:hover.selected > .sorting_3, table.dataTable.order-column.hover tbody tr:hover.selected > .sorting_3 {
-  box-shadow: inset 0 0 0 9999px #0d6efd;
-}
+
 table.dataTable.no-footer {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.3);
-}
-table.dataTable.compact thead th,
-table.dataTable.compact thead td {
-  padding: 4px 17px;
-}
-table.dataTable.compact tfoot th,
-table.dataTable.compact tfoot td {
-  padding: 4px;
-}
-table.dataTable.compact tbody th,
-table.dataTable.compact tbody td {
-  padding: 4px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 
-table.dataTable th,
-table.dataTable td {
-  box-sizing: content-box;
+/* Sorting */
+table.dataTable thead > tr > th.sorting,
+table.dataTable thead > tr > th.sorting_asc,
+table.dataTable thead > tr > th.sorting_desc,
+table.dataTable thead > tr > td.sorting,
+table.dataTable thead > tr > td.sorting_asc,
+table.dataTable thead > tr > td.sorting_desc {
+  cursor: pointer;
+  position: relative;
+  padding-right: 26px;
 }
 
-/*
- * Control feature layout
- */
+table.dataTable thead > tr > th.sorting:before,
+table.dataTable thead > tr > th.sorting:after,
+table.dataTable thead > tr > td.sorting:before,
+table.dataTable thead > tr > td.sorting:after {
+  font-size: 0.72em;
+  opacity: 0.3;
+  position: absolute;
+  right: 10px;
+}
+
+table.dataTable thead > tr > th.sorting:before,
+table.dataTable thead > tr > td.sorting:before {
+  bottom: 50%;
+  content: "▲";
+}
+
+table.dataTable thead > tr > th.sorting:after,
+table.dataTable thead > tr > td.sorting:after {
+  content: "▼";
+  top: 50%;
+}
+
+table.dataTable thead > tr > th.sorting_asc:before,
+table.dataTable thead > tr > td.sorting_asc:before,
+table.dataTable thead > tr > th.sorting_desc:after,
+table.dataTable thead > tr > td.sorting_desc:after {
+  opacity: 0.75;
+}
+
+/* DataTables controls */
 .dataTables_wrapper {
   position: relative;
   clear: both;
+  color: var(--bbp-text);
 }
-.dataTables_wrapper .dataTables_length {
-  float: left;
-}
+
+.dataTables_wrapper .dataTables_length { float: left; }
+
 .dataTables_wrapper .dataTables_length select {
-  border: 1px solid #aaa;
-  border-radius: 3px;
-  padding: 5px;
-  background-color: transparent;
-  padding: 4px;
+  border: 1px solid #555;
+  border-radius: var(--bbp-radius-sm);
+  background: #1a1a1a;
+  color: var(--bbp-text);
+  font-size: 0.84rem;
+  padding: 3px 8px;
 }
+
 .dataTables_wrapper .dataTables_filter {
   float: right;
   text-align: right;
 }
+
 .dataTables_wrapper .dataTables_filter input {
-  border: 1px solid #aaa;
-  border-radius: 3px;
-  padding: 5px;
-  background-color: transparent;
-  margin-left: 3px;
+  border: 1px solid #555;
+  border-radius: var(--bbp-radius-sm);
+  background: #1a1a1a;
+  color: var(--bbp-text);
+  font-size: 0.84rem;
+  margin-left: 6px;
+  padding: 4px 10px;
+  transition: var(--bbp-transition);
 }
+
+.dataTables_wrapper .dataTables_filter input:focus {
+  border-color: var(--bbp-accent);
+  box-shadow: 0 0 0 0.15rem rgba(55, 90, 127, 0.35);
+  outline: none;
+}
+
 .dataTables_wrapper .dataTables_info {
   clear: both;
+  color: var(--bbp-text-muted);
   float: left;
-  padding-top: 0.755em;
+  font-size: 0.83rem;
+  padding-top: 0.75em;
 }
+
 .dataTables_wrapper .dataTables_paginate {
   float: right;
+  padding-top: 0.3em;
   text-align: right;
-  padding-top: 0.25em;
 }
+
 .dataTables_wrapper .dataTables_paginate .paginate_button {
+  border: 1px solid transparent;
+  border-radius: var(--bbp-radius-sm);
   box-sizing: border-box;
+  color: #adb5bd !important;
+  cursor: pointer;
   display: inline-block;
-  min-width: 1.5em;
-  padding: 0.5em 1em;
+  font-size: 0.83rem;
   margin-left: 2px;
+  min-width: 1.8em;
+  padding: 0.3em 0.65em;
   text-align: center;
   text-decoration: none !important;
-  cursor: pointer;
-  color: #ffffff !important;
-  border: 1px solid transparent;
-  border-radius: 2px;
+  transition: var(--bbp-transition);
 }
-.dataTables_wrapper .dataTables_paginate .paginate_button.current, .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-  color: #ffffff !important;
-  border: 1px solid rgba(0, 0, 0, 0.3);
-  background-color: rgba(230, 230, 230, 0.1);
-  background: -webkit-gradient(linear, left top, left bottom, color-stop(0%, rgba(230, 230, 230, 0.1)), color-stop(100%, rgba(0, 0, 0, 0.1)));
-  /* Chrome,Safari4+ */
-  background: -webkit-linear-gradient(top, rgba(230, 230, 230, 0.1) 0%, rgba(0, 0, 0, 0.1) 100%);
-  /* Chrome10+,Safari5.1+ */
-  background: -moz-linear-gradient(top, rgba(230, 230, 230, 0.1) 0%, rgba(0, 0, 0, 0.1) 100%);
-  /* FF3.6+ */
-  background: -ms-linear-gradient(top, rgba(230, 230, 230, 0.1) 0%, rgba(0, 0, 0, 0.1) 100%);
-  /* IE10+ */
-  background: -o-linear-gradient(top, rgba(230, 230, 230, 0.1) 0%, rgba(0, 0, 0, 0.1) 100%);
-  /* Opera 11.10+ */
-  background: linear-gradient(to bottom, rgba(230, 230, 230, 0.1) 0%, rgba(0, 0, 0, 0.1) 100%);
-  /* W3C */
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.current,
+.dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
+  background: var(--bbp-accent);
+  border-color: var(--bbp-accent);
+  color: #fff !important;
 }
-.dataTables_wrapper .dataTables_paginate .paginate_button.disabled, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover, .dataTables_wrapper .dataTables_paginate .paginate_button.disabled:active {
-  cursor: default;
-  color: #666 !important;
-  border: 1px solid transparent;
+
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled,
+.dataTables_wrapper .dataTables_paginate .paginate_button.disabled:hover {
   background: transparent;
-  box-shadow: none;
+  border-color: transparent;
+  color: #555 !important;
+  cursor: default;
 }
+
 .dataTables_wrapper .dataTables_paginate .paginate_button:hover {
-  color: white !important;
-  border: 1px solid #ffffff;
-  background-color: white;
-  background: -webkit-gradient(linear, left top, left bottom, color-stop(0%, white), color-stop(100%, #ffffff));
-  /* Chrome,Safari4+ */
-  background: -webkit-linear-gradient(top, white 0%, #ffffff 100%);
-  /* Chrome10+,Safari5.1+ */
-  background: -moz-linear-gradient(top, white 0%, #ffffff 100%);
-  /* FF3.6+ */
-  background: -ms-linear-gradient(top, white 0%, #ffffff 100%);
-  /* IE10+ */
-  background: -o-linear-gradient(top, white 0%, #ffffff 100%);
-  /* Opera 11.10+ */
-  background: linear-gradient(to bottom, white 0%, #ffffff 100%);
-  /* W3C */
+  background: var(--bbp-surface-2);
+  border-color: #555;
+  color: #fff !important;
 }
-.dataTables_wrapper .dataTables_paginate .paginate_button:active {
-  outline: none;
-  background-color: white;
-  background: -webkit-gradient(linear, left top, left bottom, color-stop(0%, white), color-stop(100%, #fafafa));
-  /* Chrome,Safari4+ */
-  background: -webkit-linear-gradient(top, white 0%, #fafafa 100%);
-  /* Chrome10+,Safari5.1+ */
-  background: -moz-linear-gradient(top, white 0%, #fafafa 100%);
-  /* FF3.6+ */
-  background: -ms-linear-gradient(top, white 0%, #fafafa 100%);
-  /* IE10+ */
-  background: -o-linear-gradient(top, white 0%, #fafafa 100%);
-  /* Opera 11.10+ */
-  background: linear-gradient(to bottom, white 0%, #fafafa 100%);
-  /* W3C */
-  box-shadow: inset 0 0 3px #111;
-}
-.dataTables_wrapper .dataTables_paginate .ellipsis {
-  padding: 0 1em;
-}
+
 .dataTables_wrapper .dataTables_length,
 .dataTables_wrapper .dataTables_filter,
 .dataTables_wrapper .dataTables_info,
-.dataTables_wrapper .dataTables_processing,
 .dataTables_wrapper .dataTables_paginate {
-  color: #ffffff;
-}
-.dataTables_wrapper .dataTables_scroll {
-  clear: both;
-}
-.dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody {
-  -webkit-overflow-scrolling: touch;
-}
-.dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > thead > tr > th, .dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > thead > tr > td, .dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > tbody > tr > th, .dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > tbody > tr > td {
-  vertical-align: middle;
-}
-.dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > thead > tr > th > div.dataTables_sizing,
-.dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > thead > tr > td > div.dataTables_sizing, .dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > tbody > tr > th > div.dataTables_sizing,
-.dataTables_wrapper .dataTables_scroll div.dataTables_scrollBody > table > tbody > tr > td > div.dataTables_sizing {
-  height: 0;
-  overflow: hidden;
-  margin: 0 !important;
-  padding: 0 !important;
-}
-.dataTables_wrapper.no-footer .dataTables_scrollBody {
-  border-bottom: 1px solid rgba(0, 0, 0, 0.3);
-}
-.dataTables_wrapper.no-footer div.dataTables_scrollHead table.dataTable,
-.dataTables_wrapper.no-footer div.dataTables_scrollBody > table {
-  border-bottom: none;
-}
-.dataTables_wrapper:after {
-  visibility: hidden;
-  display: block;
-  content: "";
-  clear: both;
-  height: 0;
+  color: var(--bbp-text-muted);
 }
 
-@media screen and (max-width: 767px) {
-  .dataTables_wrapper .dataTables_info,
-.dataTables_wrapper .dataTables_paginate {
-    float: none;
-    text-align: center;
-  }
-  .dataTables_wrapper .dataTables_paginate {
-    margin-top: 0.5em;
-  }
+/* --------------------------------------------------------------------------
+   Responsive
+   -------------------------------------------------------------------------- */
+@media screen and (max-width: 1399px) {
+  .bbp-nav-btn { font-size: 0.78rem; margin: 0.1rem 0.07rem; padding: 0.28rem 0.58rem; }
 }
+
+@media screen and (max-width: 1199px) {
+  .bbp-nav-btn { font-size: 0.75rem; gap: 0.3rem; padding: 0.26rem 0.5rem; }
+}
+
+@media screen and (max-width: 991px) {
+  .bbp-nav-btn { font-size: 0.72rem; gap: 0.25rem; padding: 0.22rem 0.45rem; }
+}
+
+@media screen and (max-width: 768px) {
+  .allianceauth-buyback-program-plugin { margin: 8px; }
+  .allianceauth-buyback-program-plugin .card-header { padding: 0.7rem 1rem; }
+  .allianceauth-buyback-program-plugin .card-body  { padding: 0.85rem 1rem; }
+  .allianceauth-buyback-program-plugin .table { font-size: 0.82rem; }
+  .dataTables_wrapper .dataTables_info,
+  .dataTables_wrapper .dataTables_paginate { float: none; text-align: center; }
+  .dataTables_wrapper .dataTables_paginate { margin-top: 0.5em; }
+}
+
 @media screen and (max-width: 640px) {
   .dataTables_wrapper .dataTables_length,
-.dataTables_wrapper .dataTables_filter {
-    float: none;
-    text-align: center;
-  }
-  .dataTables_wrapper .dataTables_filter {
-    margin-top: 0.5em;
-  }
+  .dataTables_wrapper .dataTables_filter { float: none; text-align: center; }
+  .dataTables_wrapper .dataTables_filter { margin-top: 0.5em; }
 }

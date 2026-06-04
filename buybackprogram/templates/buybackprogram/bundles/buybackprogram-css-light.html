@@ -1,2 +1,6 @@
 {% load static %}
+{% if request.user.is_authenticated and "dark" in request.user.profile.theme|lower %}
+<link rel="stylesheet" type="text/css" href="{% static 'buybackprogram/css/style_dark.css' %}">
+{% else %}
 <link rel="stylesheet" type="text/css" href="{% static 'buybackprogram/css/style_light.css' %}">
+{% endif %}
