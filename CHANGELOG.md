@@ -32,6 +32,15 @@ Section Order:
 ### Removed
 ### Security
 -->
+## [Unreleased] - yyyy-mm-dd
+
+### Added
+
+### Changed
+
+### Fixed
+- Program index page column widths
+
 ## [3.0.0b3] - 2026-06-04
 ### Added
 - Added missing dark css theme

@@ -31,10 +31,15 @@
         </div>
 
         {# Middle: locations #}
-        <div class="me-4 d-none d-md-block" style="min-width:160px;">
+        <div class="me-4 d-none d-md-block flex-shrink-0" style="width:320px; min-width:0; overflow:hidden;">
             {% if program.location.all.count <= show_location_count %}
                 {% for location in program.location.all %}
-                    <div><span class="badge bg-secondary mb-1">{{ location.location_display_name }}</span></div>
+                    <div>
+                        <span class="badge bg-secondary mb-1 d-inline-block"
+                              style="max-width:310px; white-space:normal; word-break:break-word;">
+                            {{ location.location_display_name }}
+                        </span>
+                    </div>
                 {% endfor %}
             {% else %}
                 <button type="button" class="btn btn-sm btn-outline-secondary"
@@ -67,7 +72,7 @@
         </div>
 
         {# Tax badge #}
-        <div class="me-4 d-none d-md-block text-center" style="min-width:60px;">
+                <div class="me-4 d-none d-md-block text-center flex-shrink-0" style="width:70px;">
             <span class="badge {% if program.tax > 0 %}bg-warning text-dark{% else %}bg-light text-dark border{% endif %}">
                 {{ program.tax }}%
             </span>
@@ -75,7 +80,7 @@
         </div>
 
         {# Settings icons #}
-        <div class="me-3 d-none d-lg-flex gap-1">
+        <div class="me-3 d-none d-lg-flex gap-1 flex-shrink-0 flex-wrap" style="width:180px;">
             {% for setting in program|program_setting %}
                 <i style="color:{{ setting.color }};" class="fas {{ setting.icon }}" title="{{ setting.message }}"></i>
             {% endfor %}
