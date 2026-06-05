@@ -35,11 +35,13 @@ Section Order:
 ## [Unreleased] - yyyy-mm-dd
 
 ### Added
+- Added pagination to reverse program (#42)
 
 ### Changed
 
 ### Fixed
 - Program index page column widths
+- Fixed corporation hangar stock sync not resolving office container IDs to structure IDs (#42)
 
 ## [3.0.0b3] - 2026-06-04
 ### Added

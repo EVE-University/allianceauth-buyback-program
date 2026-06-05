@@ -630,38 +630,66 @@ class Owner(models.Model):
             "CorpSAG6",
         }
 
-        # Build a map of {(location_id, location_flag): {type_id: quantity}}
-        location_stock = {}
+        # Normalise all assets to plain dicts once
+        raw_assets = []
         for asset in assets:
             try:
-                location_id = asset.location_id
-                type_id = asset.type_id
-                quantity = asset.quantity
-                location_flag = asset.location_flag
+                raw_assets.append(
+                    {
+                        "item_id": asset.item_id,
+                        "location_id": asset.location_id,
+                        "location_flag": asset.location_flag,
+                        "type_id": asset.type_id,
+                        "quantity": asset.quantity,
+                    }
+                )
             except AttributeError:
-                location_id = asset["location_id"]
-                type_id = asset["type_id"]
-                quantity = asset["quantity"]
-                location_flag = asset["location_flag"]
+                raw_assets.append(
+                    {
+                        "item_id": asset["item_id"],
+                        "location_id": asset["location_id"],
+                        "location_flag": asset["location_flag"],
+                        "type_id": asset["type_id"],
+                        "quantity": asset["quantity"],
+                    }
+                )
 
-            # Skip items not directly in a hangar division
+        # Build office folder map: office_item_id → structure_id
+        # ESI: OfficeFolder assets have location_id = structure_id
+        #      and their item_id is what CorpSAG items reference as location_id
+        office_to_structure = {
+            a["item_id"]: a["location_id"]
+            for a in raw_assets
+            if a["location_flag"] == "OfficeFolder"
+        }
+
+        logger.debug("Office folder map: %s" % office_to_structure)
+
+        # Build a map of {(structure_id, location_flag): {type_id: quantity}}
+        # Resolve CorpSAG items' location_id through the office folder map
+        location_stock = {}
+        for asset in raw_assets:
+            location_flag = asset["location_flag"]
+
             if location_flag not in HANGAR_FLAGS:
                 continue
 
-            key = (location_id, location_flag)
+            office_item_id = asset["location_id"]
+            # Resolve office item_id → actual structure_id
+            structure_id = office_to_structure.get(office_item_id, office_item_id)
+
+            key = (structure_id, location_flag)
             if key not in location_stock:
                 location_stock[key] = {}
-            location_stock[key][type_id] = (
-                location_stock[key].get(type_id, 0) + quantity
+            location_stock[key][asset["type_id"]] = (
+                location_stock[key].get(asset["type_id"], 0) + asset["quantity"]
             )
 
         # Update HangarStock for each reverse program
         for program in reverse_programs:
             program_location_ids = set()
             for loc in program.location.all():
-                if loc.asset_location_id:
-                    program_location_ids.add(loc.asset_location_id)
-                elif loc.structure_id:
+                if loc.structure_id:
                     program_location_ids.add(loc.structure_id)
 
             division_flag = (
@@ -677,24 +705,6 @@ class Owner(models.Model):
                 "Program location IDs: %s, division flag: %s"
                 % (program_location_ids, division_flag)
             )
-
-            # Auto-discover asset_location_id if not set and structure_id has no match
-            for loc in program.location.all():
-                if not loc.asset_location_id and loc.structure_id:
-                    if (loc.structure_id, division_flag) not in location_stock:
-                        # Look for any location with the correct division flag
-                        # that is close to the structure_id (same ID range)
-                        for asset_loc_id, asset_flag in location_stock.keys():
-                            if asset_flag == division_flag:
-                                logger.debug(
-                                    "Auto-discovered asset_location_id %s for structure %s"
-                                    % (asset_loc_id, loc.structure_id)
-                                )
-                                loc.asset_location_id = asset_loc_id
-                                loc.save()
-                                program_location_ids.discard(loc.structure_id)
-                                program_location_ids.add(asset_loc_id)
-                                break
 
             # Merge stock across all matching locations for this program
             merged_stock = {}
