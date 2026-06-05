@@ -119,10 +119,21 @@
 <div class="card mb-3">
     <div class="card-header">{% trans "Contract Items" %}</div>
     <div class="card-body">
-        {% include "buybackprogram/partials/details/tabs/tabs-navigation.html" %}
+        <ul class="nav nav-tabs mb-3">
+            <li class="nav-item" role="presentation">
+                <a class="nav-link active" data-bs-toggle="tab" href="#tab-original" role="tab">
+                    {% trans "Original Calculation" %}
+                </a>
+            </li>
+            <li class="nav-item" role="presentation">
+                <a class="nav-link" data-bs-toggle="tab" href="#tab-contract" role="tab">
+                    {% trans "Contract Items" %}
+                </a>
+            </li>
+        </ul>
         <div class="tab-content mt-2" id="nav-tabContent">
-            {% include "buybackprogram/partials/details/tabs/contract-items.html" %}
             {% include "buybackprogram/partials/details/tabs/original-items.html" %}
+            {% include "buybackprogram/partials/details/tabs/contract-items.html" %}
         </div>
     </div>
 </div>

@@ -35,13 +35,15 @@ Section Order:
 ## [Unreleased] - yyyy-mm-dd
 
 ### Added
-- Added pagination to reverse program (#42)
+- Added pagination to reverse program (#112)
 
 ### Changed
 
 ### Fixed
 - Program index page column widths
-- Fixed corporation hangar stock sync not resolving office container IDs to structure IDs (#42)
+- Fixed corporation hangar stock sync not resolving office container IDs to structure IDs (#112)
+- Added delete confirmation dialog for buyback and reverse buyback programs to prevent accidental deletion #112
+- Removed incorrect stats page tabs from contract details page, replaced with correct Contract Items and Original Calculation tabs #112
 
 ## [3.0.0b3] - 2026-06-04
 ### Added

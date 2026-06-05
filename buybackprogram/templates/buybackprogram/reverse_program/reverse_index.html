@@ -8,6 +8,16 @@
 {% include "buybackprogram/bundles/buybackprogram-css-light.html" %}
 {% endblock %}
 
+{% block extra_javascript %}
+<script>
+function confirmDelete(name, url) {
+    document.getElementById('delete-program-name').textContent = name || '{% trans "this program" %}';
+    document.getElementById('delete-confirm-btn').href = url;
+    new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+</script>
+{% endblock %}
+
 {% block details %}
 
 <div class="card mb-3">
@@ -97,7 +107,9 @@
                     <a class="btn btn-sm btn-outline-warning" href="{% url 'buybackprogram:reverse_program_edit' program_pk=program.id %}" title="{% trans 'Edit' %}">
                         <i class="fas fa-edit"></i>
                     </a>
-                    <a class="btn btn-sm btn-outline-danger" href="{% url 'buybackprogram:reverse_program_remove' program_pk=program.id %}" title="{% trans 'Delete' %}">
+                    <a class="btn btn-sm btn-outline-danger" href="#"
+                       onclick="confirmDelete('{{ program.name|default:_('Unnamed Program') }}', '{% url 'buybackprogram:reverse_program_remove' program_pk=program.id %}')"
+                       title="{% trans 'Delete' %}">
                         <i class="fas fa-trash"></i>
                     </a>
                 {% endif %}
@@ -112,6 +124,29 @@
     </div>
     {% endfor %}
 
+</div>
+
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-trash text-danger me-2"></i>{% trans "Delete Reverse Program" %}
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>{% trans "Are you sure you want to delete" %} <strong id="delete-program-name"></strong>?</p>
+                <p class="text-muted small mb-0">{% trans "This action cannot be undone. All buy requests linked to this program will be affected." %}</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
+                <a id="delete-confirm-btn" href="#" class="btn btn-danger">
+                    <i class="fas fa-trash me-1"></i>{% trans "Delete" %}
+                </a>
+            </div>
+        </div>
+    </div>
 </div>
 
 {% endblock %}
