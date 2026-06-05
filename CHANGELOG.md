@@ -44,6 +44,7 @@ Section Order:
 - Fixed corporation hangar stock sync not resolving office container IDs to structure IDs (#112)
 - Added delete confirmation dialog for buyback and reverse buyback programs to prevent accidental deletion #112
 - Removed incorrect stats page tabs from contract details page, replaced with correct Contract Items and Original Calculation tabs #112
+- Fixed stats pages not scrollable on mobile, added responsive column hiding for true mobile view #112
 
 ## [3.0.0b3] - 2026-06-04
 ### Added

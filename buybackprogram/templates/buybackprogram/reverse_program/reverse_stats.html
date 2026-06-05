@@ -63,13 +63,14 @@
 
             {# --- Outstanding tab --- #}
             <div id="tab-outstanding" class="tab-pane fade show active" role="tabpanel">
+                <div class="table-responsive">
                 <table class="table table-sm mb-0">
                     <thead>
                         <tr>
                             <th class="ps-3">{% trans "Program" %}</th>
                             <th>{% trans "Tracking #" %}</th>
                             <th>{% trans "Status" %}</th>
-                            <th>{% trans "Date Issued" %}</th>
+                            <th class="d-none d-md-table-cell">{% trans "Date Issued" %}</th>
                             <th>{% trans "Price" %}</th>
                             <th>{% trans "Notes" %}</th>
                         </tr>
@@ -87,7 +88,7 @@
                                 </a>
                             </td>
                             <td><span class="badge bg-warning text-dark">{{ tracking.contract.status }}</span></td>
-                            <td>{{ tracking.contract.date_issued|date:"Y-m-d H:i" }}</td>
+                            <td class="d-none d-md-table-cell">{{ tracking.contract.date_issued|date:"Y-m-d H:i" }}</td>
                             <td>{{ tracking.contract.price|custom_number_format:2 }} ISK</td>
                             <td>
                                 {% for note in tracking.contract.notes %}
@@ -105,17 +106,18 @@
                         {% endif %}
                     </tbody>
                 </table>
+                </div>
             </div>
-
             {# --- Finished tab --- #}
             <div id="tab-finished" class="tab-pane fade" role="tabpanel">
+                <div class="table-responsive">
                 <table class="table table-sm mb-0">
                     <thead>
                         <tr>
                             <th class="ps-3">{% trans "Program" %}</th>
                             <th>{% trans "Tracking #" %}</th>
                             <th>{% trans "Status" %}</th>
-                            <th>{% trans "Date Issued" %}</th>
+                            <th class="d-none d-md-table-cell">{% trans "Date Issued" %}</th>
                             <th>{% trans "Price" %}</th>
                             <th>{% trans "Notes" %}</th>
                         </tr>
@@ -133,7 +135,7 @@
                                 </a>
                             </td>
                             <td><span class="badge bg-success">{{ tracking.contract.status }}</span></td>
-                            <td>{{ tracking.contract.date_issued|date:"Y-m-d H:i" }}</td>
+                            <td class="d-none d-md-table-cell">{{ tracking.contract.date_issued|date:"Y-m-d H:i" }}</td>
                             <td>{{ tracking.contract.price|custom_number_format:2 }} ISK</td>
                             <td>
                                 {% for note in tracking.contract.notes %}
@@ -151,6 +153,7 @@
                         {% endif %}
                     </tbody>
                 </table>
+                </div>
             </div>
 
         </div>
