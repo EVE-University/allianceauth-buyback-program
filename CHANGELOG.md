@@ -32,14 +32,58 @@ Section Order:
 ### Removed
 ### Security
 -->
-## [Unreleased] - yyyy-mm-dd
+## [3.0.0] - 2026-06-06
+
+### Breaking Changes
+
+- **Support for AllianceAuth 5.x.**
+- Minimum `eveuniverse` version is now **2.0.0**.
+- A new ESI scope is required during manager setup: **`esi-corporations.read_divisions.v1`**. Existing manager tokens must be re-authenticated to enable wallet division name syncing.
+
+### Updating
+- Update `eveuniverse` => 2.0.0 before updating buyback program
+- Update your ESI keys to include wallets, hangars and assets
+- Add following new tasks to local.py:
+```
+# Buybackprogram wallet sync, updates wallet balances and names every hour
+CELERYBEAT_SCHEDULE['buybackprogram_update_all_wallets'] = {
+    'task': 'buybackprogram.update_all_wallets',
+    'schedule': crontab(minute=0),
+}
+# Buybackprogram hangar stock sync, updates reverse buyback stock every 30 minutes
+CELERYBEAT_SCHEDULE['buybackprogram_update_all_hangars'] = {
+    'task': 'buybackprogram.tasks.update_all_hangars',
+    'schedule': crontab(minute='*/30'),
+}
+```
+- Update buyback program
+- Run migrations
+- Re-add your managers to update tokens.
 
 ### Added
-- Added pagination to reverse program (#112)
-
+- **AllianceAuth 5 compatibility** — full port to the AA5 ESI stack using the new `ESIClientProvider` (openapi_clients) interface.
+- **Static item prices** — set a fixed ISK price for a specific item within a program, bypassing live market data. Static prices ignore all taxes and density modifiers. Manageable from the Django admin panel. (#81)
+- **Item watchlist** — flag specific items or entire item groups for manual review. Contracts containing watchlisted items automatically receive a notification and a warning is shown on the calculator. (#102)
+- **T1/Named item scrap valuation** — optionally value T1 ships, modules, drones, charges, and subsystems (meta level 0–4) at their reprocessed mineral value instead of market buy orders. A dedicated `T1 Scrap Refining Rate (%)` field controls the yield. (#63)
+- **Reverse buyback** — added support for reverse buyback programs. Disable with option. Disable with `BUYBACKPROGRAM_ENABLE_REVERSE_BUYBACK = False` (#30)
+- **Wallet balance tracker** — program statistics page now shows the linked corporation wallet division balance. (#99)
+- **`manage_all_programs` permission** — allows designated admins to edit and delete any buyback program on the installation, regardless of ownership. (#88)
+- **Public access option** — programs can now be made publicly accessible. (#78)
+- **Locations without a solar system** — locations can now be created with a custom label only (e.g. `Forge: All Stations`), without requiring a solar system. (#92)
+- **Manual contract sync button** — managers can trigger a background contract sync on demand from the management menu, without waiting for the next scheduled Celery task. (#100)
+- **Manual price update button** — added a front-end admin button to trigger a price data update on demand. (#106)
+- **Direct contract link in Discord messages** — Discord notifications now include a direct link to the contract. (#83)
+- **Contract volume on contract details page** — the contract details page now displays total contract volume. (#103)
+- **`BUYBACKPROGRAM_SHOW_LOCATION_COUNT` setting** — controls how many locations are shown on the index page before grouping remaining ones behind a popup (default: `4`). (#101)
+- **`BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS` setting** — when enabled, tracking number generation is blocked if the pasted item list contains any disallowed item (default: `False`). (#104)
+- **Rampancy Data Dump NPC pricing** — red loot (Triglavian Survey Database) can now be priced using the Rampancy Data Dump NPC value. (#111)
+- **Dark theme CSS** — added missing dark theme stylesheet.
 ### Changed
-
+- Stats page contract link now navigates to the tracking number page. The standalone link button has been removed.
 ### Fixed
+- Added missing ISK symbol in several price display fields. (#94
+- Additional seller notes are now shown on the contract details page. (#98)
+- Fixed missing month navigation on the leaderboard. (#110)
 - Program index page column widths
 - Fixed corporation hangar stock sync not resolving office container IDs to structure IDs (#112)
 - Added delete confirmation dialog for buyback and reverse buyback programs to prevent accidental deletion #112
