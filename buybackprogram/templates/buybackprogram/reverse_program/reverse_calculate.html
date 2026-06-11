@@ -159,7 +159,7 @@
                             <span class="text-warning">{{ item.reserved }}</span>
                         {% else %}—{% endif %}
                     </td>
-                    <td>{{ item.unit_price|floatformat:2 }}</td>
+                    <td>{{ item.unit_price|floatformat:2|intcomma }}</td>
                     <td>
                         <input type="number" class="form-control form-control-sm" style="width:90px;"
                                min="1" max="{{ item.available_display }}" value="1"
