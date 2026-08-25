@@ -33,7 +33,7 @@ def send_aa_discordbot_notification(user, message):
         contract_url = f"{settings.SITE_URL}{contract_path}"
 
         embed = Embed(
-            description=message["contract_items"],
+            description=message.get("contract_items", ""),
             title=message["title"],
             color=message["color"],
             url=contract_url,
@@ -261,7 +261,7 @@ def send_message_to_discord_channel(
 
     data["embeds"] = [
         {
-            "description": message["contract_items"],
+            "description": message.get("contract_items", ""),
             "title": message["title"],
             "color": message["color"],
             "fields": [
