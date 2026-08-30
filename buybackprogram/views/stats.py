@@ -738,13 +738,15 @@ def reverse_program_stats(request):
         pending_requests = pending_requests.filter(program__owner__user=request.user)
 
     pending_requests = list(
-        pending_requests.select_related("program", "issuer_user__profile__main_character")
+        pending_requests.select_related(
+            "program", "issuer_user__profile__main_character"
+        )
         .prefetch_related(
             Prefetch(
                 "reversetrackingitem_set",
-                queryset=ReverseTrackingItem.objects.select_related("eve_type").order_by(
-                    "-quantity"
-                ),
+                queryset=ReverseTrackingItem.objects.select_related(
+                    "eve_type"
+                ).order_by("-quantity"),
                 to_attr="items",
             )
         )
