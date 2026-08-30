@@ -7,6 +7,7 @@ from celery import shared_task
 
 from django.conf import settings
 from django.db import Error
+from django.db.models import Q
 from django.utils import timezone
 from esi.errors import TokenError
 from esi.models import Token
@@ -27,6 +28,7 @@ from buybackprogram.models import (
     Owner,
     Program,
     ReverseProgram,
+    ReverseTracking,
     Tracking,
     TrackingItem,
 )
@@ -229,27 +231,52 @@ def update_all_prices():
     else:
         logger.error("Price source API is not up! Prices not updated.")
 
-    if BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT > 0:
-        """cleanup unused tracking objects"""
-        logger.debug(
-            "Starting tracking objects cleanup. Removing tracking objects with no contracts assigned to them that are more than %s hours old "
-            % BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT
-        )
+    purge_unused_trackings()
 
-        try:
-            trackings, t = Tracking.objects.filter(
-                contract_id__isnull=True,
-                created_at__lte=timezone.now()
-                - timedelta(hours=BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT),
-            ).delete()
-            logger.debug("%s old unlinked tracking objects deleted." % len(t))
-        except Error as e:
-            logger.error("Error deleting old tracking objects: %s" % e)
-    else:
+
+def purge_unused_trackings():
+    """Cleanup unused tracking objects: removes normal and reverse tracking
+    objects that never got a contract assigned to them within
+    BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT hours. Deleting an unlinked
+    reverse tracking also releases the hangar stock it had reserved."""
+    if BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT <= 0:
         logger.debug(
             "Tracking object time limit is set to %s, no old tracking object purging will happen. "
             % BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT
         )
+        return
+
+    logger.debug(
+        "Starting tracking objects cleanup. Removing tracking objects with no contracts assigned to them that are more than %s hours old "
+        % BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT
+    )
+
+    purge_cutoff = timezone.now() - timedelta(
+        hours=BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT
+    )
+
+    try:
+        trackings, t = Tracking.objects.filter(
+            contract_id__isnull=True,
+            created_at__lte=purge_cutoff,
+        ).delete()
+        logger.debug("%s old unlinked tracking objects deleted." % len(t))
+    except Error as e:
+        logger.error("Error deleting old tracking objects: %s" % e)
+
+    try:
+        # created_at is nullable; an unlinked tracking without a timestamp can
+        # never age out, so it is purged as well
+        _, purged = ReverseTracking.objects.filter(
+            Q(created_at__isnull=True) | Q(created_at__lte=purge_cutoff),
+            contract__isnull=True,
+        ).delete()
+        logger.debug(
+            "%s old unlinked reverse tracking objects deleted."
+            % purged.get("buybackprogram.ReverseTracking", 0)
+        )
+    except Error as e:
+        logger.error("Error deleting old reverse tracking objects: %s" % e)
 
 
 @shared_task(

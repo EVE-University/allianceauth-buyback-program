@@ -8,7 +8,7 @@ from django.contrib.auth.decorators import (
     permission_required,
     user_passes_test,
 )
-from django.db.models import Q
+from django.db.models import Prefetch, Q
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from eveuniverse.models import EveEntity
@@ -684,6 +684,8 @@ def reverse_program_stats(request):
         "finished": 0,
         "outstanding_count": 0,
         "finished_count": 0,
+        "pending": 0,
+        "pending_count": 0,
     }
 
     characters = CharacterOwnership.objects.filter(user=request.user).values_list(
@@ -728,10 +730,35 @@ def reverse_program_stats(request):
     # Programs owned by this manager (for context)
     owned_programs = ReverseProgram.objects.filter(owner__user=request.user)
 
+    # Buy requests without a linked ingame contract. These reserve stock in the
+    # calculator until removed, so managers need to see and clean them up.
+    pending_requests = ReverseTracking.objects.filter(contract__isnull=True)
+
+    if not request.user.has_perm("buybackprogram.manage_all_programs"):
+        pending_requests = pending_requests.filter(program__owner__user=request.user)
+
+    pending_requests = list(
+        pending_requests.select_related("program", "issuer_user__profile__main_character")
+        .prefetch_related(
+            Prefetch(
+                "reversetrackingitem_set",
+                queryset=ReverseTrackingItem.objects.select_related("eve_type").order_by(
+                    "-quantity"
+                ),
+                to_attr="items",
+            )
+        )
+        .order_by("-created_at")
+    )
+
+    values["pending_count"] = len(pending_requests)
+    values["pending"] = sum(pending.net_price for pending in pending_requests)
+
     context = {
         "contracts": valid_contracts,
         "values": values,
         "owned_programs": owned_programs,
+        "pending_requests": pending_requests,
         "is_reverse_section": True,
     }
 
@@ -740,3 +767,42 @@ def reverse_program_stats(request):
         "buybackprogram/reverse_program/reverse_program_stats.html",
         context,
     )
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def reverse_tracking_remove(request, tracking_pk):
+    tracking = ReverseTracking.objects.filter(pk=tracking_pk).first()
+
+    if tracking is None:
+        messages_plus.error(request, "Buy request not found.")
+        return redirect("buybackprogram:reverse_program_stats")
+
+    if tracking.contract is not None:
+        messages_plus.error(
+            request,
+            "Only requests without a linked contract can be removed.",
+        )
+        return redirect("buybackprogram:reverse_program_stats")
+
+    if tracking.program is not None:
+        can_manage = tracking.program.user_can_manage(request.user)
+    else:
+        # Program was deleted, only global managers can clean these up
+        can_manage = request.user.has_perm("buybackprogram.manage_all_programs")
+
+    if not can_manage:
+        messages_plus.error(
+            request, "You do not have permission to remove this request."
+        )
+        return redirect("buybackprogram:reverse_program_stats")
+
+    tracking.delete()
+
+    messages_plus.warning(
+        request,
+        "Removed buy request %s and released its reserved stock."
+        % tracking.tracking_number,
+    )
+
+    return redirect("buybackprogram:reverse_program_stats")

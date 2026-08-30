@@ -1,6 +1,19 @@
 from django.contrib import admin
+from django.db.models import Exists, OuterRef
 
-from .models import Contract, Faq, Location, Owner, Program, StaticItemPrice
+from .models import (
+    Contract,
+    Faq,
+    HangarDivision,
+    HangarStock,
+    Location,
+    Owner,
+    Program,
+    ReverseProgram,
+    ReverseTracking,
+    ReverseTrackingItem,
+    StaticItemPrice,
+)
 
 # Register your models here.
 
@@ -45,17 +58,117 @@ class FaqAdmin(admin.ModelAdmin):
     )
 
 
+class ContractTypeFilter(admin.SimpleListFilter):
+    title = "contract type"
+    parameter_name = "contract_type"
+
+    def lookups(self, request, model_admin):
+        return (
+            ("reverse", "Reverse buyback"),
+            ("normal", "Normal buyback"),
+        )
+
+    def queryset(self, request, queryset):
+        if self.value() == "reverse":
+            return queryset.filter(reversetracking__isnull=False).distinct()
+        if self.value() == "normal":
+            return queryset.filter(reversetracking__isnull=True)
+        return None
+
+
+@admin.register(Contract)
+class ContractAdmin(admin.ModelAdmin):
+    list_display = (
+        "contract_id",
+        "status",
+        "price",
+        "date_issued",
+        "location_name",
+        "_is_reverse",
+        "no_tracking",
+    )
+    list_filter = (ContractTypeFilter, "status")
+    search_fields = ("contract_id", "title", "location_name")
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .annotate(
+                is_reverse=Exists(
+                    ReverseTracking.objects.filter(contract=OuterRef("pk"))
+                )
+            )
+        )
+
+    @admin.display(description="Reverse", boolean=True, ordering="is_reverse")
+    def _is_reverse(self, obj):
+        return obj.is_reverse
+
+
 @admin.register(StaticItemPrice)
 class StaticItemPriceAdmin(admin.ModelAdmin):
     list_display = ("program", "eve_type", "price")
     search_fields = ("program__name", "eve_type__name")
 
 
+@admin.register(ReverseProgram)
+class ReverseProgramAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "owner",
+        "is_corporation",
+        "price_type",
+        "markup",
+        "is_public",
+    )
+    search_fields = ("name",)
+
+
+class ReverseTrackingItemInline(admin.TabularInline):
+    model = ReverseTrackingItem
+    extra = 0
+    raw_id_fields = ("eve_type",)
+
+
+@admin.register(ReverseTracking)
+class ReverseTrackingAdmin(admin.ModelAdmin):
+    list_display = (
+        "tracking_number",
+        "program",
+        "issuer_user",
+        "net_price",
+        "created_at",
+        "_contract_status",
+    )
+    list_filter = (("contract", admin.EmptyFieldListFilter), "program")
+    search_fields = ("tracking_number",)
+    inlines = [ReverseTrackingItemInline]
+
+    @admin.display(description="Contract status")
+    def _contract_status(self, obj):
+        if obj.contract is None:
+            return "unlinked"
+        return obj.contract.status
+
+
+@admin.register(HangarStock)
+class HangarStockAdmin(admin.ModelAdmin):
+    list_display = ("program", "eve_type", "quantity", "updated_at")
+    search_fields = ("program__name", "eve_type__name")
+    raw_id_fields = ("eve_type",)
+
+
+@admin.register(HangarDivision)
+class HangarDivisionAdmin(admin.ModelAdmin):
+    list_display = ("name", "owner", "division_id", "location_flag", "updated_at")
+    search_fields = ("name",)
+    list_filter = ("owner",)
+
+
 admin.site.register(Program, ProgramAdmin)
 
 admin.site.register(Owner)
-
-admin.site.register(Contract)
 
 admin.site.register(Location)
 

@@ -160,6 +160,11 @@ urlpatterns = [
         name="reverse_program_stats",
     ),
     path(
+        "reverse/tracking/<int:tracking_pk>/remove",
+        stats.reverse_tracking_remove,
+        name="reverse_tracking_remove",
+    ),
+    path(
         "reverse/hangar_division_autocomplete/",
         programs.hangar_division_autocomplete,
         name="hangar_division_autocomplete",
