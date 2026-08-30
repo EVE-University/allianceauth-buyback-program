@@ -196,7 +196,7 @@ def send_user_notification(user: User, level: str, message: dict) -> None:
             fields.append(
                 Embed.Field(
                     name="Link",
-                    value=str(message["[View Contract]({contract_url})"]),
+                    value=f"[View Contract]({contract_url})",
                     inline=False,
                 )
             )
