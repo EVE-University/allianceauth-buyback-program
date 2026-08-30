@@ -32,6 +32,12 @@ Section Order:
 ### Removed
 ### Security
 -->
+## [] - UNRELEASED
+
+### Fixed
+- When allow all items was set to false the program did not respect the market groups added in the special taxes section disallowing the items even when they were listed on the allowed list.
+- Fixes ESI responds 304 Not Modified issue when mutiple apps are calling for contracts, closes #113
+
 ## [3.0.0] - 2026-06-06
 
 ### Breaking Changes

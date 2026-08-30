@@ -1337,7 +1337,7 @@ class Owner(models.Model):
                 character_id=character_id,
                 token=token,
             )
-            esi_contracts = res.results()
+            esi_contracts = res.results(use_etag=False)
 
             for esi_contract in esi_contracts:
                 try:
@@ -1370,7 +1370,7 @@ class Owner(models.Model):
                 corporation_id=corporation_id,
                 token=token,
             )
-            esi_contracts = res.results()
+            esi_contracts = res.results(use_etag=False)
 
             for esi_contract in esi_contracts:
                 try:

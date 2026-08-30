@@ -85,6 +85,21 @@ def program_calculate(request, program_pk):
                         program_item = ProgramItem.objects.filter(
                             program=program, item_type=item_type
                         ).first()
+
+                        # If no direct item match, walk up the market group hierarchy
+                        if not program_item:
+                            market_group = item_type.eve_market_group
+
+                            while market_group:
+                                program_item = ProgramItem.objects.filter(
+                                    program=program, market_group=market_group
+                                ).first()
+
+                                if program_item:
+                                    break
+
+                                market_group = market_group.parent_market_group
+
                         is_forbidden = (
                             not program.allow_all_items and not program_item
                         ) or (program_item and program_item.disallow_item)
