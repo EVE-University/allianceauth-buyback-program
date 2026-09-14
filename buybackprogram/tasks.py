@@ -293,6 +293,7 @@ def purge_unused_trackings():
 def update_contracts_for_owner(self, owner_pk):
     """Fetches contracts once and processes both normal and reverse trackings."""
     try:
+        logger.debug("Contract update task started for owner pk %s" % owner_pk)
         owner = _get_owner(owner_pk)
 
         token_obj = Token.get_token(

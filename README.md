@@ -13,6 +13,7 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
 - [Features](#features)
 - [Installation](#installation)
 - [Program Settings](#program-settings)
+- [Troubleshooting](#troubleshooting)
 - [Change Log](CHANGELOG.md)
 
 ## Images
@@ -181,7 +182,7 @@ Name | Description | Default | Options
 BUYBACKPROGRAM_ENABLE_REVERSE_BUYBACK | Enable or disable the reverse buyback feature entirely. When disabled the menu item will not appear. | True | `True`, `False`
 BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS | Prevents price calculations if there are any disallowed items in the parsed list | False | `True`, `False`
 BUYBACKPROGRAM_SHOW_LOCATION_COUNT | How many locations we will show on buyback index page before we change it to a pop-up show all locations button | 4 | Integer
-BUYBACKPROGRAM_TRACKING_PREFILL | This is the prefill tag you will have on the tracking description for your contracts | aa-bbp. | Free text input
+BUYBACKPROGRAM_TRACKING_PREFILL | Default prefill tag used at the start of tracking numbers for your contracts. Individual buyback and reverse buyback programs can override this from their program settings (Tracking prefill tag), e.g. to separate ore and manufacturing buybacks in reports. | aa-bbp. | Free text input
 BUYBACKPROGRAM_PRICE_SOURCE_ID | Station ID for fetching base prices. Supports IDs listed on [Fuzzwork API](https://market.fuzzwork.co.uk/api/). Does not work with Janice API!| 60003760 | See ID list
 BUYBACKPROGRAM_PRICE_SOURCE_NAME | Display name of your price source. Has no effect on the actual price fetch which uses the ID. | Jita | Free text input
 BUYBACKPROGRAM_PRICE_AGE_WARNING_LIMIT | Limit in hours when an item price is considered as outdated | 48
@@ -508,3 +509,17 @@ Once your program is created, click **Refresh Stock** in the management menu to 
 #### How it works for players
 
 Players navigate to **Reverse Buyback**, click **Buy** on a program, paste a list of items they want, and submit. The calculator checks availability against current stock and generates a price and tracking number. The player then waits for the owner to create a contract to them using the tracking number as the contract title.
+
+
+## Troubleshooting
+
+### Contract updates stop running after a worker restart
+
+Symptom: the log shows `Starting all contract updates` and `Updating contracts for <owner>` for each owner, but no `Fetching all contracts for ...` line follows and no contracts are linked.
+
+Cause: each owner's contract update runs as a run-once task. If a worker is restarted while the task is running (for example right after applying migrations), the lock is never released and every following run is silently skipped until the lock expires. The lock is stored in the Django cache and expires after `BUYBACKPROGRAM_TASKS_TIME_LIMIT` seconds (2 hours by default).
+
+To clear the locks immediately:
+
+```bash
+redis-cli -n 1 --scan --pattern "*qo_buybackprogram*" | xargs -r redis-cli -n 1 del

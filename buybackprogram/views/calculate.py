@@ -13,7 +13,6 @@ from allianceauth.services.hooks import get_extension_logger
 from buybackprogram.app_settings import (
     BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS,
     BUYBACKPROGRAM_PRICE_SOURCE_NAME,
-    BUYBACKPROGRAM_TRACKING_PREFILL,
     BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
 )
 from buybackprogram.forms import CalculatorForm
@@ -433,7 +432,7 @@ def reverse_program_calculate(request, program_pk):
                 last_id = 0
 
             tracking_number_str = (
-                BUYBACKPROGRAM_TRACKING_PREFILL
+                program.get_tracking_prefill()
                 + "-R-"
                 + str(last_id)
                 + "-"

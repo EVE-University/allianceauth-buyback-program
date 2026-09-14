@@ -4,7 +4,7 @@ from typing import Tuple
 from django.contrib.auth.models import Group, User
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import Error, models
 from django.utils.translation import gettext as _
 from esi.errors import TokenError, TokenExpiredError, TokenInvalidError
@@ -270,11 +270,23 @@ class Owner(models.Model):
                 % (len(untracked_contracts), len(all_contracts))
             )
 
+            # Every prefill tag that can appear in a genuine tracking number:
+            # the global default plus any program-specific overrides
+            known_prefills = {BUYBACKPROGRAM_TRACKING_PREFILL}
+            for model in (Program, ReverseProgram):
+                known_prefills.update(
+                    prefill.strip()
+                    for prefill in model.objects.exclude(
+                        tracking_prefill=""
+                    ).values_list("tracking_prefill", flat=True)
+                    if prefill.strip()
+                )
+
             for contract in untracked_contracts:
                 # Skip contracts that are already finished or rejected
                 if contract.get("status") in ["finished", "deleted", "rejected"]:
                     continue
-                if BUYBACKPROGRAM_TRACKING_PREFILL in contract["title"]:
+                if any(prefill in contract["title"] for prefill in known_prefills):
                     try:
                         tracking = Tracking.objects.get(
                             tracking_number__contains=contract["title"]
@@ -1944,6 +1956,24 @@ class Program(models.Model):
         default="",
     )
 
+    tracking_prefill = models.CharField(
+        verbose_name="Tracking prefill tag",
+        max_length=16,
+        blank=True,
+        default="",
+        help_text="Optional tag used as the start of tracking numbers for this program, for example aa-bbp-ore. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.",
+        validators=[
+            RegexValidator(
+                r"^[A-Za-z0-9._-]*$",
+                "Only letters, numbers, dots, dashes and underscores are allowed.",
+            )
+        ],
+    )
+
+    def get_tracking_prefill(self):
+        """Prefill tag for this program, falling back to the global setting."""
+        return self.tracking_prefill.strip() or BUYBACKPROGRAM_TRACKING_PREFILL
+
     owner = models.ForeignKey(
         Owner,
         verbose_name="Manager",
@@ -2489,6 +2519,24 @@ class ReverseProgram(models.Model):
         max_length=64,
         help_text="A name or description for this reverse buyback program.",
     )
+
+    tracking_prefill = models.CharField(
+        verbose_name="Tracking prefill tag",
+        max_length=16,
+        blank=True,
+        default="",
+        help_text="Optional tag used as the start of tracking numbers for this program. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.",
+        validators=[
+            RegexValidator(
+                r"^[A-Za-z0-9._-]*$",
+                "Only letters, numbers, dots, dashes and underscores are allowed.",
+            )
+        ],
+    )
+
+    def get_tracking_prefill(self):
+        """Prefill tag for this program, falling back to the global setting."""
+        return self.tracking_prefill.strip() or BUYBACKPROGRAM_TRACKING_PREFILL
 
     owner = models.ForeignKey(
         Owner,

@@ -43,6 +43,7 @@ Section Order:
 ### Added
 - Added a copy item button to reverse buyback, closes #118
 - Added reservation notice and a release button to reserve buyback
+- Added custom prefil for buyback and reverse buyback programs, closes #119
 
 ## [3.0.0] - 2026-06-06
 

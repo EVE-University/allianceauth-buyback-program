@@ -54,6 +54,16 @@ class TestGetTrackingNumber(TestCase):
             tracking.tracking_number.startswith(BUYBACKPROGRAM_TRACKING_PREFILL)
         )
 
+    def test_tracking_number_uses_program_prefill_when_set(self):
+        self.program.tracking_prefill = "aa.2bbp"
+        self.program.save()
+
+        tracking = get_tracking_number(
+            self.user, self.program, 0, self.buyback_data, self.contract_price_data, ""
+        )
+
+        self.assertTrue(tracking.tracking_number.startswith("aa.2bbp-"))
+
     def test_additional_notes_stored_on_tracking(self):
         user = UserIssuerFactory()
         program = ProgramFactory()

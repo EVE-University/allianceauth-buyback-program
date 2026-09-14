@@ -3,6 +3,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils.translation import gettext as _
 from eveuniverse.models import EveGroup, EveMarketGroup, EveSolarSystem, EveType
 
+from buybackprogram.app_settings import BUYBACKPROGRAM_TRACKING_PREFILL
 from buybackprogram.models import (
     HangarDivision,
     Location,
@@ -30,6 +31,9 @@ class ProgramForm(forms.ModelForm):
         self.user = kwargs.pop("user", None)
 
         super(ProgramForm, self).__init__(*args, **kwargs)
+        self.fields["tracking_prefill"].widget.attrs["placeholder"] = (
+            "%s (global default)" % BUYBACKPROGRAM_TRACKING_PREFILL
+        )
         self.fields["owner"].queryset = Owner.objects.filter(user=self.user)
         self.fields["location"].queryset = Location.objects.filter(
             owner__user=self.user
