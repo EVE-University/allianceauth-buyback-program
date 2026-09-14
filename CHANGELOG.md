@@ -40,6 +40,9 @@ Section Order:
 - Ficed link key issue, closes #116
 ### Changed
 - Cleanup task now also clenas up rserve buyback contracts that have not followed with an actual ingame contract, closes #114
+### Added
+- Added a copy item button to reverse buyback, closes #118
+- Added reservation notice and a release button to reserve buyback
 
 ## [3.0.0] - 2026-06-06
 

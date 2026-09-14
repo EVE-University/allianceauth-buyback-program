@@ -19,6 +19,7 @@ from allianceauth.services.hooks import get_extension_logger
 from buybackprogram.app_settings import (
     BUYBACKPROGRAM_RESTRICT_TRACKING_DETAILS,
     BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS,
+    BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
 )
 from buybackprogram.notes import (
     note_missing_from_contract,
@@ -560,9 +561,28 @@ def my_reverse_stats(request):
 
         valid_contracts.append(tracking)
 
+    # Buy requests this user submitted but never turned into a contract. The
+    # stock stays reserved until the request is released or purged.
+    pending_requests = list(
+        ReverseTracking.objects.filter(issuer_user=request.user, contract__isnull=True)
+        .select_related("program")
+        .prefetch_related(
+            Prefetch(
+                "reversetrackingitem_set",
+                queryset=ReverseTrackingItem.objects.select_related(
+                    "eve_type"
+                ).order_by("-quantity"),
+                to_attr="items",
+            )
+        )
+        .order_by("-created_at")
+    )
+
     context = {
         "contracts": valid_contracts,
         "values": values,
+        "pending_requests": pending_requests,
+        "reservation_hours": BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
         "is_reverse_section": True,
     }
 
@@ -808,3 +828,44 @@ def reverse_tracking_remove(request, tracking_pk):
     )
 
     return redirect("buybackprogram:reverse_program_stats")
+
+
+@login_required
+@permission_required("buybackprogram.basic_access")
+def reverse_tracking_release(request, tracking_pk):
+    """Lets the issuer of a buy request release the stock it reserves when
+    they no longer intend to create the contract."""
+    tracking = ReverseTracking.objects.filter(
+        pk=tracking_pk, issuer_user=request.user
+    ).first()
+
+    if tracking is None:
+        messages_plus.error(request, "Buy request not found.")
+        return redirect("buybackprogram:reverse_my_stats")
+
+    if tracking.contract is not None:
+        messages_plus.error(
+            request,
+            "This request already has a contract linked to it and can no longer be released.",
+        )
+        return redirect("buybackprogram:reverse_my_stats")
+
+    program = tracking.program
+
+    tracking.delete()
+
+    messages_plus.success(
+        request,
+        "Buy request %s released. The reserved items are available to others again."
+        % tracking.tracking_number,
+    )
+
+    if request.GET.get("from") == "stats":
+        return redirect("buybackprogram:reverse_my_stats")
+
+    if program is not None:
+        return redirect(
+            "buybackprogram:reverse_program_calculate", program_pk=program.pk
+        )
+
+    return redirect("buybackprogram:reverse_index")
