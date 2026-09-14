@@ -488,6 +488,20 @@ If ticked, contracts will be issued from the manager's corporation.
 ##### Location
 The structure where stock is held and contracts will be created. The structure ID must be set on the location for hangar sync to work.
 
+##### Stock Source
+Choose where the program's stock comes from:
+
+- **Whole hangar division** — everything in the selected Hangar Division at the program locations is for sale.
+- **Selected containers only** — only the contents of the chosen containers are for sale. Use this when you cannot dedicate an entire division to buyback. Containers must be assembled and sitting directly in a hangar division at one of the program locations; nested containers are not supported. Give containers a name ingame so they are easy to pick from the list.
+
+Containers are discovered during the hangar sync, so on a new manager the container list is empty until the first sync has run. Click **Refresh Stock** and reload the page if the list is empty. If a selected container is repackaged or moved away from the program locations it disappears from the program's stock and a warning is written to the log.
+
+##### Hangar Division
+The corporation hangar division to sell from. Only used when the stock source is a whole hangar division.
+
+##### Containers
+The containers to sell from. Only used when the stock source is selected containers.
+
 ##### Price Type
 The base price type used to value items. Default: Sell.
 

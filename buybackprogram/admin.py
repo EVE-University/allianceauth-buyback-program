@@ -4,6 +4,7 @@ from django.db.models import Exists, OuterRef
 from .models import (
     Contract,
     Faq,
+    HangarContainer,
     HangarDivision,
     HangarStock,
     Location,
@@ -118,11 +119,14 @@ class ReverseProgramAdmin(admin.ModelAdmin):
         "name",
         "owner",
         "is_corporation",
+        "stock_source",
         "price_type",
         "markup",
         "is_public",
     )
+    list_filter = ("stock_source",)
     search_fields = ("name",)
+    filter_horizontal = ("containers",)
 
 
 class ReverseTrackingItemInline(admin.TabularInline):
@@ -164,6 +168,21 @@ class HangarDivisionAdmin(admin.ModelAdmin):
     list_display = ("name", "owner", "division_id", "location_flag", "updated_at")
     search_fields = ("name",)
     list_filter = ("owner",)
+
+
+@admin.register(HangarContainer)
+class HangarContainerAdmin(admin.ModelAdmin):
+    list_display = (
+        "name",
+        "type_name",
+        "owner",
+        "item_id",
+        "structure_id",
+        "location_flag",
+        "updated_at",
+    )
+    search_fields = ("name", "item_id")
+    list_filter = ("owner", "location_flag")
 
 
 admin.site.register(Program, ProgramAdmin)

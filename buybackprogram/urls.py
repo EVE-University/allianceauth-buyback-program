@@ -175,6 +175,16 @@ urlpatterns = [
         name="hangar_division_autocomplete",
     ),
     path(
+        "reverse/hangar_container_autocomplete/",
+        programs.hangar_container_autocomplete,
+        name="hangar_container_autocomplete",
+    ),
+    path(
+        "reverse/hangar_container_sync/",
+        programs.hangar_container_sync,
+        name="hangar_container_sync",
+    ),
+    path(
         "wallet_autocomplete/",
         programs.wallet_autocomplete,
         name="wallet_autocomplete",

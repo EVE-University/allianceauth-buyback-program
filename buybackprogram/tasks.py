@@ -635,8 +635,9 @@ def update_all_wallets_task():
     retry_kwargs={"max_retries": 3},
     retry_backoff=30,
 )
-def update_hangar_for_owner(self, owner_pk):
-    """Fetches hangar stock from ESI for all reverse programs owned by this owner"""
+def update_hangar_for_owner(self, owner_pk, force=False):
+    """Fetches hangar stock from ESI for all reverse programs owned by this owner.
+    force bypasses the ESI ETag cache so unchanged assets are re-read."""
     try:
         owner = _get_owner(owner_pk)
 
@@ -649,7 +650,7 @@ def update_hangar_for_owner(self, owner_pk):
             logger.error(f"No valid token found for {owner}")
             return None
 
-        return owner.update_hangar_esi(token=token_obj)
+        return owner.update_hangar_esi(token=token_obj, force=force)
 
     except TokenError:
         logger.error("Invalid token provided.")

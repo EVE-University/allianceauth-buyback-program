@@ -5,15 +5,26 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0018_structurenamecache_alter_general_options_and_more'),
+        ("buybackprogram", "0018_structurenamecache_alter_general_options_and_more"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='program',
-            name='tracking_prefill',
-            field=models.CharField(blank=True, default='', help_text='Optional tag used as the start of tracking numbers for this program, for example aa-bbp-ore. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.', max_length=32, validators=[django.core.validators.RegexValidator('^[A-Za-z0-9._-]*$', 'Only letters, numbers, dots, dashes and underscores are allowed.')], verbose_name='Tracking prefill tag'),
+            model_name="program",
+            name="tracking_prefill",
+            field=models.CharField(
+                blank=True,
+                default="",
+                help_text="Optional tag used as the start of tracking numbers for this program, for example aa-bbp-ore. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.",
+                max_length=32,
+                validators=[
+                    django.core.validators.RegexValidator(
+                        "^[A-Za-z0-9._-]*$",
+                        "Only letters, numbers, dots, dashes and underscores are allowed.",
+                    )
+                ],
+                verbose_name="Tracking prefill tag",
+            ),
         ),
     ]
