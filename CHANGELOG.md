@@ -32,7 +32,7 @@ Section Order:
 ### Removed
 ### Security
 -->
-## [] - UNRELEASED
+## [3.1.0] - 2026-09-14
 
 ### Fixed
 - When allow all items was set to false the program did not respect the market groups added in the special taxes section disallowing the items even when they were listed on the allowed list.
