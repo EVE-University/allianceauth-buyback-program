@@ -37,6 +37,72 @@
     </div>
 </div>
 
+{% if pending_requests %}
+<div class="card mb-3 border-warning">
+    <div class="card-header d-flex align-items-center justify-content-between">
+        <span><i class="fas fa-lock me-1"></i> {% trans "Pending Buy Requests" %}</span>
+        <small class="text-muted">{{ pending_requests|length }} {% trans "request(s)" %}</small>
+    </div>
+    <div class="card-body">
+        <p class="text-muted small mb-3">
+            {% if reservation_hours %}
+                {% blocktrans with hours=reservation_hours %}These requests reserve stock for you for {{ hours }} hours from submission. Create the in-game contract with the tracking number as its title, or release the request if you no longer want the items.{% endblocktrans %}
+            {% else %}
+                {% trans "These requests reserve stock for you until you release them. Create the in-game contract with the tracking number as its title, or release the request if you no longer want the items." %}
+            {% endif %}
+        </p>
+        <div class="table-responsive">
+        <table class="table table-sm mb-0">
+            <thead>
+                <tr>
+                    <th class="ps-3">{% trans "Program" %}</th>
+                    <th>{% trans "Tracking #" %}</th>
+                    <th class="d-none d-md-table-cell">{% trans "Submitted" %}</th>
+                    <th>{% trans "Price" %}</th>
+                    <th>{% trans "Items" %}</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for pending in pending_requests %}
+                <tr>
+                    <td class="ps-3">{% if pending.program %}{{ pending.program.name }}{% else %}—{% endif %}</td>
+                    <td><code>{{ pending.tracking_number }}</code></td>
+                    <td class="d-none d-md-table-cell">
+                        {{ pending.created_at|date:"Y-m-d H:i" }}
+                        <small class="text-muted">({{ pending.created_at|timesince }} {% trans "ago" %})</small>
+                    </td>
+                    <td>{{ pending.net_price|custom_number_format:2 }} ISK</td>
+                    <td>
+                        <a class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" href="#pending-items-{{ pending.pk }}" role="button">
+                            <i class="fas fa-boxes me-1"></i>{{ pending.items|length }}
+                        </a>
+                    </td>
+                    <td class="text-end pe-3">
+                        <a class="btn btn-sm btn-danger"
+                           href="{% url 'buybackprogram:reverse_tracking_release' tracking_pk=pending.pk %}?from=stats"
+                           onclick="return confirm('{% trans "Release this reservation? The tracking number will no longer be valid." %}')">
+                            <i class="fas fa-unlock"></i> {% trans "Release" %}
+                        </a>
+                    </td>
+                </tr>
+                <tr class="collapse" id="pending-items-{{ pending.pk }}">
+                    <td colspan="6" class="bg-light ps-4">
+                        <ul class="list-unstyled mb-0 small">
+                            {% for item in pending.items %}
+                            <li>{{ item.eve_type.name }} × {{ item.quantity|intcomma }}</li>
+                            {% endfor %}
+                        </ul>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+
 <div class="card">
     <div class="card-header d-flex align-items-center justify-content-between">
         <span><i class="fas fa-exchange-alt me-1"></i> {% trans "My Reverse Buyback Contracts" %}</span>

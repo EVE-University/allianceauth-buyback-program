@@ -4,7 +4,7 @@ from typing import Tuple
 from django.contrib.auth.models import Group, User
 from django.contrib.humanize.templatetags.humanize import intcomma
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator
+from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import Error, models
 from django.utils.translation import gettext as _
 from esi.errors import TokenError, TokenExpiredError, TokenInvalidError
@@ -51,6 +51,7 @@ esi = ESIClientProvider(
         "GetCorporationsCorporationIdWallets",
         "GetCorporationsCorporationIdDivisions",
         "GetCorporationsCorporationIdAssets",
+        "PostCorporationsCorporationIdAssetsNames",
     ],
 )
 
@@ -270,11 +271,23 @@ class Owner(models.Model):
                 % (len(untracked_contracts), len(all_contracts))
             )
 
+            # Every prefill tag that can appear in a genuine tracking number:
+            # the global default plus any program-specific overrides
+            known_prefills = {BUYBACKPROGRAM_TRACKING_PREFILL}
+            for model in (Program, ReverseProgram):
+                known_prefills.update(
+                    prefill.strip()
+                    for prefill in model.objects.exclude(
+                        tracking_prefill=""
+                    ).values_list("tracking_prefill", flat=True)
+                    if prefill.strip()
+                )
+
             for contract in untracked_contracts:
                 # Skip contracts that are already finished or rejected
                 if contract.get("status") in ["finished", "deleted", "rejected"]:
                     continue
-                if BUYBACKPROGRAM_TRACKING_PREFILL in contract["title"]:
+                if any(prefill in contract["title"] for prefill in known_prefills):
                     try:
                         tracking = Tracking.objects.get(
                             tracking_number__contains=contract["title"]
@@ -592,23 +605,34 @@ class Owner(models.Model):
                     f"Failed to update hangar divisions for {self.corporation}: {e}"
                 )
 
-    def update_hangar_esi(self, token):
-        """Fetches corporation assets from ESI and updates HangarStock for all reverse programs."""
+    # Asset location flags for items sitting directly in a hangar division
+    HANGAR_FLAGS = {
+        "Hangar",
+        "CorpSAG1",
+        "CorpSAG2",
+        "CorpSAG3",
+        "CorpSAG4",
+        "CorpSAG5",
+        "CorpSAG6",
+    }
+
+    def update_hangar_esi(self, token, force=False):
+        """Fetches corporation assets from ESI, refreshes the list of known
+        hangar containers and updates HangarStock for all reverse programs.
+
+        ESI answers 304 when the assets are unchanged and the sync is skipped.
+        force bypasses the ETag so a manual sync always re-reads the assets."""
         logger.debug("Fetching hangar assets for %s" % self.corporation)
 
-        reverse_programs = ReverseProgram.objects.filter(owner=self)
-
-        if not reverse_programs.exists():
-            logger.debug(
-                "No reverse programs for %s, skipping hangar sync" % self.corporation
-            )
-            return
+        reverse_programs = ReverseProgram.objects.filter(owner=self).prefetch_related(
+            "location", "containers"
+        )
 
         try:
             assets = esi.client.Assets.GetCorporationsCorporationIdAssets(
                 corporation_id=self.corporation.corporation_id,
                 token=token,
-            ).results()
+            ).results(use_etag=not force)
         except Exception as e:
             if "304" in str(e) or "HTTPNotModified" in str(e):
                 logger.debug(
@@ -618,45 +642,10 @@ class Owner(models.Model):
                 logger.error("Error fetching assets for %s: %s" % (self.corporation, e))
             return
 
-        # Only include items sitting directly in a hangar division
-        # Items in containers/ships/space use different flags
-        HANGAR_FLAGS = {
-            "Hangar",
-            "CorpSAG1",
-            "CorpSAG2",
-            "CorpSAG3",
-            "CorpSAG4",
-            "CorpSAG5",
-            "CorpSAG6",
-        }
+        raw_assets = self._normalise_assets(assets)
 
-        # Normalise all assets to plain dicts once
-        raw_assets = []
-        for asset in assets:
-            try:
-                raw_assets.append(
-                    {
-                        "item_id": asset.item_id,
-                        "location_id": asset.location_id,
-                        "location_flag": asset.location_flag,
-                        "type_id": asset.type_id,
-                        "quantity": asset.quantity,
-                    }
-                )
-            except AttributeError:
-                raw_assets.append(
-                    {
-                        "item_id": asset["item_id"],
-                        "location_id": asset["location_id"],
-                        "location_flag": asset["location_flag"],
-                        "type_id": asset["type_id"],
-                        "quantity": asset["quantity"],
-                    }
-                )
-
-        # Build office folder map: office_item_id → structure_id
-        # ESI: OfficeFolder assets have location_id = structure_id
-        #      and their item_id is what CorpSAG items reference as location_id
+        # Office folders map an office item_id to the structure it is in.
+        # Items in a hangar division reference the office item_id as their location.
         office_to_structure = {
             a["item_id"]: a["location_id"]
             for a in raw_assets
@@ -665,68 +654,115 @@ class Owner(models.Model):
 
         logger.debug("Office folder map: %s" % office_to_structure)
 
-        # Build a map of {(structure_id, location_flag): {type_id: quantity}}
-        # Resolve CorpSAG items' location_id through the office folder map
+        # {(structure_id, location_flag): {type_id: quantity}} for loose hangar items
         location_stock = {}
-        for asset in raw_assets:
-            location_flag = asset["location_flag"]
+        # {item_id: asset} for everything directly in a hangar division
+        hangar_assets = {}
 
-            if location_flag not in HANGAR_FLAGS:
+        for asset in raw_assets:
+            if asset["location_flag"] not in self.HANGAR_FLAGS:
                 continue
 
-            office_item_id = asset["location_id"]
-            # Resolve office item_id → actual structure_id
-            structure_id = office_to_structure.get(office_item_id, office_item_id)
+            structure_id = office_to_structure.get(
+                asset["location_id"], asset["location_id"]
+            )
+            asset["structure_id"] = structure_id
+            hangar_assets[asset["item_id"]] = asset
 
-            key = (structure_id, location_flag)
-            if key not in location_stock:
-                location_stock[key] = {}
+            key = (structure_id, asset["location_flag"])
+            location_stock.setdefault(key, {})
             location_stock[key][asset["type_id"]] = (
                 location_stock[key].get(asset["type_id"], 0) + asset["quantity"]
             )
 
-        # Update HangarStock for each reverse program
+        containers, container_type_ids = self._sync_hangar_containers(
+            token, raw_assets, hangar_assets
+        )
+
+        if not reverse_programs.exists():
+            logger.debug(
+                "No reverse programs for %s, containers synced but no stock to update"
+                % self.corporation
+            )
+            return
+
+        # Contents of every container: {container item_id: {type_id: quantity}}
+        container_stock = {}
+        for asset in raw_assets:
+            if asset["location_id"] in containers:
+                container_stock.setdefault(asset["location_id"], {})
+                container_stock[asset["location_id"]][asset["type_id"]] = (
+                    container_stock[asset["location_id"]].get(asset["type_id"], 0)
+                    + asset["quantity"]
+                )
+
         for program in reverse_programs:
-            program_location_ids = set()
-            for loc in program.location.all():
-                if loc.structure_id:
-                    program_location_ids.add(loc.structure_id)
+            program_location_ids = {
+                loc.structure_id for loc in program.location.all() if loc.structure_id
+            }
 
-            division_flag = (
-                program.hangar_division.location_flag
-                if program.hangar_division
-                else "Hangar"
-            )
-
-            logger.debug(
-                "Asset location keys found: %s" % list(location_stock.keys())[:20]
-            )
-            logger.debug(
-                "Program location IDs: %s, division flag: %s"
-                % (program_location_ids, division_flag)
-            )
-
-            # Merge stock across all matching locations for this program
             merged_stock = {}
-            for loc_id in program_location_ids:
-                key = (loc_id, division_flag)
-                for type_id, qty in location_stock.get(key, {}).items():
-                    merged_stock[type_id] = merged_stock.get(type_id, 0) + qty
 
-            # Clear existing stock and replace
+            if program.stock_source == ReverseProgram.StockSource.CONTAINERS:
+                for container in program.containers.all():
+                    if container.item_id not in containers:
+                        logger.warning(
+                            "Container %s (%s) selected for program %s was not found in the hangar assets, skipping"
+                            % (container.name, container.item_id, program.pk)
+                        )
+                        continue
+
+                    if (
+                        program_location_ids
+                        and containers[container.item_id]["structure_id"]
+                        not in program_location_ids
+                    ):
+                        logger.warning(
+                            "Container %s is not at a program location for program %s, skipping"
+                            % (container.name, program.pk)
+                        )
+                        continue
+
+                    for type_id, qty in container_stock.get(
+                        container.item_id, {}
+                    ).items():
+                        merged_stock[type_id] = merged_stock.get(type_id, 0) + qty
+            else:
+                division_flag = (
+                    program.hangar_division.location_flag
+                    if program.hangar_division
+                    else "Hangar"
+                )
+
+                logger.debug(
+                    "Program %s location IDs: %s, division flag: %s"
+                    % (program.pk, program_location_ids, division_flag)
+                )
+
+                for loc_id in program_location_ids:
+                    key = (loc_id, division_flag)
+                    for type_id, qty in location_stock.get(key, {}).items():
+                        merged_stock[type_id] = merged_stock.get(type_id, 0) + qty
+
+            # Containers themselves are never for sale
+            for type_id in container_type_ids:
+                merged_stock.pop(type_id, None)
+
             HangarStock.objects.filter(program=program).delete()
 
             objs = []
             for type_id, quantity in merged_stock.items():
-                eve_type = EveType.objects.filter(pk=type_id).first()
-                if eve_type:
-                    objs.append(
-                        HangarStock(
-                            program=program,
-                            eve_type=eve_type,
-                            quantity=quantity,
-                        )
+                try:
+                    eve_type, _ = EveType.objects.get_or_create_esi(id=type_id)
+                except Exception as e:
+                    logger.warning(
+                        "Could not resolve type %s for program %s stock, skipping: %s"
+                        % (type_id, program.pk, e)
                     )
+                    continue
+                objs.append(
+                    HangarStock(program=program, eve_type=eve_type, quantity=quantity)
+                )
 
             try:
                 HangarStock.objects.bulk_create(objs)
@@ -738,6 +774,137 @@ class Owner(models.Model):
                 logger.error(
                     "Error saving hangar stock for program %s: %s" % (program.pk, e)
                 )
+
+    @staticmethod
+    def _normalise_assets(assets) -> list:
+        """Converts ESI asset objects (pydantic or dict) into plain dicts."""
+        raw_assets = []
+        for asset in assets:
+            try:
+                raw_assets.append(
+                    {
+                        "item_id": asset.item_id,
+                        "location_id": asset.location_id,
+                        "location_flag": asset.location_flag,
+                        "type_id": asset.type_id,
+                        "quantity": asset.quantity,
+                        "is_singleton": asset.is_singleton,
+                    }
+                )
+            except AttributeError:
+                raw_assets.append(
+                    {
+                        "item_id": asset["item_id"],
+                        "location_id": asset["location_id"],
+                        "location_flag": asset["location_flag"],
+                        "type_id": asset["type_id"],
+                        "quantity": asset["quantity"],
+                        "is_singleton": asset.get("is_singleton", False),
+                    }
+                )
+        return raw_assets
+
+    def _sync_hangar_containers(self, token, raw_assets, hangar_assets):
+        """Finds assembled containers in the hangar divisions, resolves their
+        names and refreshes HangarContainer rows for this owner.
+
+        Returns ({container item_id: asset dict}, {container type ids})."""
+        singleton_type_ids = {
+            a["type_id"] for a in hangar_assets.values() if a["is_singleton"]
+        }
+        container_type_ids = set(
+            EveType.objects.filter(
+                pk__in=singleton_type_ids, eve_group__name__icontains="container"
+            ).values_list("pk", flat=True)
+        )
+        type_names = dict(
+            EveType.objects.filter(pk__in=singleton_type_ids).values_list("pk", "name")
+        )
+
+        containers = {
+            item_id: asset
+            for item_id, asset in hangar_assets.items()
+            if asset["is_singleton"] and asset["type_id"] in container_type_ids
+        }
+        names = {}
+        item_ids = list(containers.keys())
+        for start in range(0, len(item_ids), 1000):
+            names.update(self._fetch_asset_names(token, item_ids[start : start + 1000]))
+
+        seen_ids = []
+        for item_id, asset in containers.items():
+            type_name = type_names.get(asset["type_id"], "")
+            name = (names.get(item_id) or "").strip()
+            if not name or name == "None":
+                name = "Unnamed %s" % (type_name or "container")
+
+            HangarContainer.objects.update_or_create(
+                owner=self,
+                item_id=item_id,
+                defaults={
+                    "name": name,
+                    "type_name": type_name,
+                    "structure_id": asset["structure_id"],
+                    "location_flag": asset["location_flag"],
+                },
+            )
+            seen_ids.append(item_id)
+
+        # Containers that are gone from the hangar (repackaged, moved out, destroyed)
+        removed, _ = (
+            HangarContainer.objects.filter(owner=self)
+            .exclude(item_id__in=seen_ids)
+            .delete()
+        )
+
+        logger.debug(
+            "Synced %s hangar containers for %s (%s removed)"
+            % (len(seen_ids), self.corporation, removed)
+        )
+
+        return containers, container_type_ids
+
+    def _fetch_asset_names(self, token, item_ids) -> dict:
+        """Resolves item names via the corporation assets/names endpoint.
+
+        ESI rejects the whole request with 404 'Invalid IDs' if any single id
+        cannot be named, so on that error the batch is bisected until the
+        offending ids are isolated and skipped."""
+        if not item_ids:
+            return {}
+
+        try:
+            results = esi.client.Assets.PostCorporationsCorporationIdAssetsNames(
+                corporation_id=self.corporation.corporation_id,
+                body=item_ids,
+                token=token,
+            ).results()
+        except Exception as e:
+            if "Invalid IDs" not in str(e):
+                logger.error(
+                    "Error fetching asset names for %s: %s" % (self.corporation, e)
+                )
+                return {}
+
+            if len(item_ids) == 1:
+                logger.warning(
+                    "ESI will not name asset %s for %s, using type name instead"
+                    % (item_ids[0], self.corporation)
+                )
+                return {}
+
+            half = len(item_ids) // 2
+            names = self._fetch_asset_names(token, item_ids[:half])
+            names.update(self._fetch_asset_names(token, item_ids[half:]))
+            return names
+
+        names = {}
+        for entry in results:
+            try:
+                names[entry.item_id] = entry.name
+            except AttributeError:
+                names[entry["item_id"]] = entry["name"]
+        return names
 
     def _process_contract(self, contract, tracking, token):
         # Check if we already have the contract stored
@@ -1944,6 +2111,24 @@ class Program(models.Model):
         default="",
     )
 
+    tracking_prefill = models.CharField(
+        verbose_name="Tracking prefill tag",
+        max_length=16,
+        blank=True,
+        default="",
+        help_text="Optional tag used as the start of tracking numbers for this program, for example aa-bbp-ore. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.",
+        validators=[
+            RegexValidator(
+                r"^[A-Za-z0-9._-]*$",
+                "Only letters, numbers, dots, dashes and underscores are allowed.",
+            )
+        ],
+    )
+
+    def get_tracking_prefill(self):
+        """Prefill tag for this program, falling back to the global setting."""
+        return self.tracking_prefill.strip() or BUYBACKPROGRAM_TRACKING_PREFILL
+
     owner = models.ForeignKey(
         Owner,
         verbose_name="Manager",
@@ -2482,6 +2667,30 @@ class HangarDivision(models.Model):
         return self.name
 
 
+class HangarContainer(models.Model):
+    """An assembled container found in a corporation hangar. Used as an
+    alternative stock source for reverse buyback programs."""
+
+    owner = models.ForeignKey(
+        Owner, on_delete=models.CASCADE, related_name="containers"
+    )
+    item_id = models.BigIntegerField(help_text="ESI asset item id of the container")
+    name = models.CharField(max_length=128)
+    type_name = models.CharField(max_length=128, blank=True, default="")
+    structure_id = models.BigIntegerField(null=True, blank=True)
+    location_flag = models.CharField(max_length=32, blank=True, default="")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = (("owner", "item_id"),)
+        default_permissions = ()
+
+    def __str__(self):
+        if self.type_name:
+            return f"{self.name} ({self.type_name}) #{self.item_id}"
+        return f"{self.name} #{self.item_id}"
+
+
 class ReverseProgram(models.Model):
     """A reverse buyback program where the owner sells items to players"""
 
@@ -2489,6 +2698,24 @@ class ReverseProgram(models.Model):
         max_length=64,
         help_text="A name or description for this reverse buyback program.",
     )
+
+    tracking_prefill = models.CharField(
+        verbose_name="Tracking prefill tag",
+        max_length=16,
+        blank=True,
+        default="",
+        help_text="Optional tag used as the start of tracking numbers for this program. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.",
+        validators=[
+            RegexValidator(
+                r"^[A-Za-z0-9._-]*$",
+                "Only letters, numbers, dots, dashes and underscores are allowed.",
+            )
+        ],
+    )
+
+    def get_tracking_prefill(self):
+        """Prefill tag for this program, falling back to the global setting."""
+        return self.tracking_prefill.strip() or BUYBACKPROGRAM_TRACKING_PREFILL
 
     owner = models.ForeignKey(
         Owner,
@@ -2508,12 +2735,31 @@ class ReverseProgram(models.Model):
         related_name="+",
     )
 
+    class StockSource(models.TextChoices):
+        DIVISION = "division", _("Whole hangar division")
+        CONTAINERS = "containers", _("Selected containers only")
+
+    stock_source = models.CharField(
+        verbose_name="Stock source",
+        max_length=10,
+        choices=StockSource.choices,
+        default=StockSource.DIVISION,
+        help_text="Sell everything in a hangar division, or only the contents of specific containers at the program locations.",
+    )
+
     hangar_division = models.ForeignKey(
         HangarDivision,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
-        help_text="The corporation hangar division where stock is stored.",
+        help_text="The corporation hangar division where stock is stored. Used when stock source is a whole hangar division.",
+    )
+
+    containers = models.ManyToManyField(
+        HangarContainer,
+        blank=True,
+        related_name="+",
+        help_text="Containers whose contents are sold. Used when stock source is selected containers. Containers appear here after the first hangar sync; name them ingame to make them easy to identify.",
     )
 
     expiration = models.CharField(
@@ -2576,6 +2822,16 @@ class ReverseProgram(models.Model):
         if user.has_perm("buybackprogram.manage_all_programs"):
             return True
         return self.owner.user == user
+
+    def clean(self):
+        super().clean()
+        if (
+            self.stock_source == self.StockSource.DIVISION
+            and self.hangar_division is None
+        ):
+            raise ValidationError(
+                "Stock source is a whole hangar division but no hangar division is selected."
+            )
 
 
 class HangarStock(models.Model):

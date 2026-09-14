@@ -3,7 +3,9 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.utils.translation import gettext as _
 from eveuniverse.models import EveGroup, EveMarketGroup, EveSolarSystem, EveType
 
+from buybackprogram.app_settings import BUYBACKPROGRAM_TRACKING_PREFILL
 from buybackprogram.models import (
+    HangarContainer,
     HangarDivision,
     Location,
     Owner,
@@ -30,6 +32,9 @@ class ProgramForm(forms.ModelForm):
         self.user = kwargs.pop("user", None)
 
         super(ProgramForm, self).__init__(*args, **kwargs)
+        self.fields["tracking_prefill"].widget.attrs["placeholder"] = (
+            "%s (global default)" % BUYBACKPROGRAM_TRACKING_PREFILL
+        )
         self.fields["owner"].queryset = Owner.objects.filter(user=self.user)
         self.fields["location"].queryset = Location.objects.filter(
             owner__user=self.user
@@ -257,6 +262,9 @@ class ReverseProgramForm(forms.ModelForm):
             "is_public": "Public program",
             "is_corporation": "Use corporation as contract issuer",
         }
+        widgets = {
+            "stock_source": forms.RadioSelect,
+        }
 
     def __init__(self, *args, **kwargs):
         self.user = kwargs.pop("user", None)
@@ -267,17 +275,73 @@ class ReverseProgramForm(forms.ModelForm):
         )
 
         if is_admin:
-            self.fields["owner"].queryset = Owner.objects.all()
+            owners = Owner.objects.all()
             self.fields["location"].queryset = Location.objects.all()
-            self.fields["hangar_division"].queryset = HangarDivision.objects.all()
         else:
-            self.fields["owner"].queryset = Owner.objects.filter(user=self.user)
+            owners = Owner.objects.filter(user=self.user)
             self.fields["location"].queryset = Location.objects.filter(
                 owner__user=self.user
             )
+        self.fields["owner"].queryset = owners
+
+        # Hangar divisions and containers are only ever offered for the
+        # selected manager, so one manager's hangar layout is never rendered
+        # for another. Before a manager is picked the lists are empty and the
+        # page fills them via the autocomplete endpoints.
+        owner_id = self.data.get("owner") if self.is_bound else None
+        if not owner_id and self.instance.pk:
+            owner_id = self.instance.owner_id
+
+        if self.is_bound:
+            location_ids = self.data.getlist("location")
+        elif self.instance.pk:
+            location_ids = list(self.instance.location.values_list("pk", flat=True))
+        else:
+            location_ids = []
+
+        if owner_id and owners.filter(pk=owner_id).exists():
             self.fields["hangar_division"].queryset = HangarDivision.objects.filter(
-                owner__user=self.user
+                owner_id=owner_id
             )
+            # Only containers sitting at one of the program's locations can
+            # ever supply stock, so nothing else is offered or accepted
+            structure_ids = Location.objects.filter(
+                pk__in=location_ids, structure_id__isnull=False
+            ).values_list("structure_id", flat=True)
+            self.fields["containers"].queryset = HangarContainer.objects.filter(
+                owner_id=owner_id, structure_id__in=structure_ids
+            )
+        else:
+            self.fields["hangar_division"].queryset = HangarDivision.objects.none()
+            self.fields["containers"].queryset = HangarContainer.objects.none()
+
+    def clean(self):
+        cleaned_data = super().clean()
+        stock_source = cleaned_data.get("stock_source")
+        owner = cleaned_data.get("owner")
+        containers = cleaned_data.get("containers")
+
+        if stock_source == ReverseProgram.StockSource.CONTAINERS:
+            locations = cleaned_data.get("location")
+            if (
+                locations is not None
+                and not locations.filter(structure_id__isnull=False).exists()
+            ):
+                self.add_error(
+                    "location",
+                    "Selected containers only needs at least one location with a structure ID set; containers are matched by structure.",
+                )
+            if not containers:
+                self.add_error(
+                    "containers",
+                    "Select at least one container, or change the stock source to a whole hangar division.",
+                )
+            elif owner and containers.exclude(owner=owner).exists():
+                self.add_error(
+                    "containers", "All containers must belong to the selected manager."
+                )
+
+        return cleaned_data
 
 
 class ReverseCalculatorForm(forms.Form):

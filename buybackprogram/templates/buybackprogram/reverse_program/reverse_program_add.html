@@ -22,6 +22,16 @@
 {% block extra_javascript %}
 <script>
 const hangarUrl = "{% url 'buybackprogram:hangar_division_autocomplete' %}";
+const containerUrl = "{% url 'buybackprogram:hangar_container_autocomplete' %}";
+const containerSyncUrl = "{% url 'buybackprogram:hangar_container_sync' %}";
+const csrfToken = "{{ csrf_token }}";
+
+let allContainers = [];
+let selectedContainerIds = new Set();
+
+function fieldWrapper(el) {
+    return el ? el.closest('.mb-3') || el.parentElement : null;
+}
 
 function loadHangars(ownerId, selectedId) {
     const hangarSelect = document.getElementById('id_hangar_division');
@@ -29,12 +39,8 @@ function loadHangars(ownerId, selectedId) {
     if (!ownerId) return;
 
     fetch(hangarUrl + '?owner_id=' + ownerId)
-        .then(r => {
-            console.log('Hangar fetch status:', r.status, 'URL:', r.url);
-            return r.json();
-        })
+        .then(r => r.json())
         .then(data => {
-            console.log('Hangar data:', data);
             data.forEach(h => {
                 const opt = document.createElement('option');
                 opt.value = h.id;
@@ -46,14 +52,207 @@ function loadHangars(ownerId, selectedId) {
         .catch(err => console.error('Hangar fetch error:', err));
 }
 
+/* Rebuilds the select from allContainers, applying the search box and
+   keeping selections that are currently filtered out of view. */
+function renderContainers() {
+    const containerSelect = document.getElementById('id_containers');
+    const query = (document.getElementById('container-search').value || '').toLowerCase().trim();
+    const showSelectedOnly = document.getElementById('container-selected-only').checked;
+    containerSelect.innerHTML = '';
+
+    if (allContainers.length === 0) {
+        const opt = document.createElement('option');
+        opt.disabled = true;
+        opt.textContent = (selectedLocationIds().length === 0)
+            ? '{% trans "Select a manager and at least one location to list containers." %}'
+            : '{% trans "No containers found at the selected locations. Click Load containers from ESI." %}';
+        containerSelect.appendChild(opt);
+        updateContainerCount();
+        return;
+    }
+
+    let shown = 0;
+    allContainers.forEach(c => {
+        const id = String(c.id);
+        const isSelected = selectedContainerIds.has(id);
+        const matches = !query || c.name.toLowerCase().includes(query);
+        // Selected containers always stay in the DOM so they submit with the form,
+        // but are hidden from view when they do not match the filter
+        if (!isSelected && (!matches || showSelectedOnly)) return;
+        const opt = document.createElement('option');
+        opt.value = id;
+        opt.textContent = c.name;
+        opt.selected = isSelected;
+        opt.hidden = isSelected && !matches;
+        containerSelect.appendChild(opt);
+        if (!opt.hidden) shown += 1;
+    });
+
+    if (shown === 0) {
+        const opt = document.createElement('option');
+        opt.disabled = true;
+        opt.textContent = '{% trans "No containers match your search." %}';
+        containerSelect.appendChild(opt);
+    }
+    updateContainerCount();
+}
+
+function updateContainerCount() {
+    const el = document.getElementById('container-count');
+    if (el) el.textContent = selectedContainerIds.size + ' / ' + allContainers.length;
+}
+
+/* Track selection changes made by the user in the select */
+function onContainerSelectionChange() {
+    const containerSelect = document.getElementById('id_containers');
+    Array.from(containerSelect.options).forEach(opt => {
+        if (opt.disabled) return;
+        if (opt.selected) selectedContainerIds.add(opt.value);
+        else selectedContainerIds.delete(opt.value);
+    });
+    updateContainerCount();
+}
+
+/* Resolves with the number of containers found */
+function selectedLocationIds() {
+    return Array.from(document.getElementById('id_location').selectedOptions).map(o => o.value);
+}
+
+function loadContainers(ownerId, selectedIds) {
+    selectedContainerIds = new Set(selectedIds.map(String));
+    allContainers = [];
+    const locations = selectedLocationIds();
+    if (!ownerId || locations.length === 0) { renderContainers(); return Promise.resolve(0); }
+
+    const params = new URLSearchParams({owner_id: ownerId});
+    locations.forEach(id => params.append('location_id', id));
+
+    return fetch(containerUrl + '?' + params.toString())
+        .then(r => r.json())
+        .then(data => {
+            allContainers = data;
+            renderContainers();
+            return data.length;
+        })
+        .catch(err => { console.error('Container fetch error:', err); renderContainers(); return 0; });
+}
+
+function setSyncStatus(text, busy) {
+    const status = document.getElementById('container-sync-status');
+    const btn = document.getElementById('container-sync-btn');
+    if (status) status.textContent = text;
+    if (btn) btn.disabled = busy;
+}
+
+function syncContainers() {
+    const ownerId = document.getElementById('id_owner').value;
+    if (!ownerId) {
+        setSyncStatus('{% trans "Select a manager first." %}', false);
+        return;
+    }
+    const selected = Array.from(selectedContainerIds);
+
+    setSyncStatus('{% trans "Fetching containers from ESI, this can take a moment…" %}', true);
+
+    fetch(containerSyncUrl, {
+        method: 'POST',
+        headers: {'X-CSRFToken': csrfToken},
+        body: new URLSearchParams({owner_id: ownerId}),
+    })
+        .then(r => r.json())
+        .then(data => {
+            if (!data.queued) {
+                setSyncStatus(data.error || '{% trans "Could not start the sync." %}', false);
+                return;
+            }
+            let attempts = 0;
+            const poll = () => {
+                attempts += 1;
+                loadContainers(ownerId, selected).then(count => {
+                    if (count > 0) {
+                        setSyncStatus('{% trans "Containers loaded." %}', false);
+                    } else if (attempts < 20) {
+                        setTimeout(poll, 3000);
+                    } else {
+                        setSyncStatus('{% trans "No containers found. Check the hangar has assembled containers at the program locations and that the worker is running." %}', false);
+                    }
+                });
+            };
+            setTimeout(poll, 3000);
+        })
+        .catch(err => {
+            console.error('Container sync error:', err);
+            setSyncStatus('{% trans "Could not start the sync." %}', false);
+        });
+}
+
+function applyStockSource() {
+    const checked = document.querySelector('input[name="stock_source"]:checked');
+    const mode = checked ? checked.value : 'division';
+    const hangarWrap = fieldWrapper(document.getElementById('id_hangar_division'));
+    const containerWrap = fieldWrapper(document.getElementById('id_containers'));
+    if (hangarWrap) hangarWrap.hidden = (mode !== 'division');
+    if (containerWrap) containerWrap.hidden = (mode !== 'containers');
+}
+
 document.addEventListener('DOMContentLoaded', function () {
     const ownerSelect = document.getElementById('id_owner');
+    const containerSelect = document.getElementById('id_containers');
+    const currentHangar = document.getElementById('id_hangar_division').value;
+    const currentContainers = Array.from(containerSelect.selectedOptions).map(o => o.value);
+
+    // Start from the options Django rendered so search works before any fetch
+    allContainers = Array.from(containerSelect.options)
+        .filter(o => o.value)
+        .map(o => ({id: o.value, name: o.textContent}));
+    selectedContainerIds = new Set(currentContainers);
+
+    containerSelect.size = 10;
+    containerSelect.addEventListener('change', onContainerSelectionChange);
+
+    // Search box above the containers list
+    const searchRow = document.createElement('div');
+    searchRow.className = 'd-flex align-items-center gap-3 mb-2';
+    searchRow.innerHTML =
+        '<input type="text" class="form-control form-control-sm" id="container-search" style="max-width:320px;" ' +
+        'placeholder="{% trans "Search containers…" %}" autocomplete="off">' +
+        '<div class="form-check mb-0"><input class="form-check-input" type="checkbox" id="container-selected-only">' +
+        '<label class="form-check-label small" for="container-selected-only">{% trans "Show selected only" %}</label></div>' +
+        '<small class="text-muted">{% trans "Selected:" %} <span id="container-count">0 / 0</span></small>';
+    containerSelect.insertAdjacentElement('beforebegin', searchRow);
+    document.getElementById('container-search').addEventListener('input', renderContainers);
+    document.getElementById('container-selected-only').addEventListener('change', renderContainers);
+
+    // Sync button and status line directly under the containers list
+    const syncRow = document.createElement('div');
+    syncRow.className = 'mt-2 d-flex align-items-center gap-2';
+    syncRow.innerHTML =
+        '<button type="button" class="btn btn-sm btn-secondary" id="container-sync-btn" onclick="syncContainers()">' +
+        '<i class="fas fa-sync-alt"></i> {% trans "Load containers from ESI" %}</button>' +
+        '<small class="text-muted" id="container-sync-status"></small>';
+    containerSelect.insertAdjacentElement('afterend', syncRow);
+
     ownerSelect.addEventListener('change', function () {
         loadHangars(this.value, null);
+        loadContainers(this.value, []);
+        setSyncStatus('', false);
     });
+
+    document.getElementById('id_location').addEventListener('change', function () {
+        loadContainers(ownerSelect.value, Array.from(selectedContainerIds));
+    });
+
+    document.querySelectorAll('input[name="stock_source"]').forEach(radio => {
+        radio.addEventListener('change', applyStockSource);
+    });
+
     if (ownerSelect.value) {
-        loadHangars(ownerSelect.value, null);
+        loadHangars(ownerSelect.value, currentHangar);
+        loadContainers(ownerSelect.value, currentContainers);
+    } else {
+        renderContainers();
     }
+    applyStockSource();
 });
 </script>
 {% endblock %}

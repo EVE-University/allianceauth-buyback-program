@@ -13,7 +13,7 @@ from allianceauth.services.hooks import get_extension_logger
 from buybackprogram.app_settings import (
     BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS,
     BUYBACKPROGRAM_PRICE_SOURCE_NAME,
-    BUYBACKPROGRAM_TRACKING_PREFILL,
+    BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
 )
 from buybackprogram.forms import CalculatorForm
 from buybackprogram.helpers import (
@@ -373,6 +373,7 @@ def reverse_program_calculate(request, program_pk):
     selected_items = []
     contract_net_total = 0
     tracking_number = None
+    tracking_pk = None
 
     if request.method == "POST":
         raw = request.POST.get("selected_items", "[]")
@@ -431,7 +432,7 @@ def reverse_program_calculate(request, program_pk):
                 last_id = 0
 
             tracking_number_str = (
-                BUYBACKPROGRAM_TRACKING_PREFILL
+                program.get_tracking_prefill()
                 + "-R-"
                 + str(last_id)
                 + "-"
@@ -458,6 +459,7 @@ def reverse_program_calculate(request, program_pk):
             ]
             ReverseTrackingItem.objects.bulk_create(objs)
             tracking_number = tracking_number_str
+            tracking_pk = tracking.pk
 
     context = {
         "program": program,
@@ -466,6 +468,8 @@ def reverse_program_calculate(request, program_pk):
         "selected_items": selected_items,
         "contract_net_total": contract_net_total,
         "tracking_number": tracking_number,
+        "tracking_pk": tracking_pk,
+        "reservation_hours": BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
         "is_reverse_section": True,
     }
 

@@ -15,6 +15,7 @@ from allianceauth.services.hooks import get_extension_logger
 
 from buybackprogram.forms import LocationForm, ProgramForm, ReverseProgramForm
 from buybackprogram.models import (
+    HangarContainer,
     HangarDivision,
     Location,
     Owner,
@@ -410,7 +411,7 @@ def reverse_program_add(request):
             request,
             format_html(
                 gettext_lazy(
-                    "New reverse buyback program %(name)s created. Hangar stock is being synced in the background."
+                    "New reverse buyback program %(name)s created. Hangar stock is being synced in the background. If stock stays empty, use Refresh Stock in the management menu."
                 )
                 % {"name": format_html("<strong>{}</strong>", new_program.name)}
             ),
@@ -421,8 +422,8 @@ def reverse_program_add(request):
     if hangars_missing:
         messages_plus.warning(
             request,
-            "Hangar divisions are being loaded from ESI. "
-            "If the Hangar Division dropdown is empty, wait a moment and refresh this page.",
+            "Hangar divisions and containers are being loaded from ESI. "
+            "If the Hangar Division or Containers lists are empty, wait a moment and refresh this page.",
         )
 
     context = {
@@ -453,6 +454,9 @@ def reverse_program_edit(request, program_pk):
 
         if form.is_valid():
             updated_program = form.save()
+
+            # Stock source or containers may have changed, rebuild stock now
+            update_hangar_for_owner.delay(owner_pk=updated_program.owner.pk, force=True)
 
             messages_plus.success(
                 request,
@@ -515,7 +519,7 @@ def manual_hangar_sync(request):
     count = 0
     for owner in owners:
         if ReverseProgram.objects.filter(owner=owner).exists():
-            update_hangar_for_owner.delay(owner_pk=owner.pk)
+            update_hangar_for_owner.delay(owner_pk=owner.pk, force=True)
             update_hangar_divisions_for_owner.delay(owner_pk=owner.pk)
             count += 1
 
@@ -574,6 +578,56 @@ def hangar_division_autocomplete(request):
         )
     data = [{"id": h.id, "name": h.name} for h in hangars]
     return JsonResponse(data, safe=False)
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def hangar_container_autocomplete(request):
+    owner_id = request.GET.get("owner_id")
+    location_ids = request.GET.getlist("location_id")
+
+    if request.user.has_perm("buybackprogram.manage_all_programs"):
+        containers = HangarContainer.objects.filter(owner_id=owner_id)
+    else:
+        containers = HangarContainer.objects.filter(
+            owner_id=owner_id,
+            owner__user=request.user,
+        )
+
+    # Without any location there is nothing a container could be matched to
+    structure_ids = Location.objects.filter(
+        pk__in=location_ids, structure_id__isnull=False
+    ).values_list("structure_id", flat=True)
+    containers = containers.filter(structure_id__in=structure_ids)
+
+    data = [
+        {"id": c.id, "name": str(c), "structure_id": c.structure_id}
+        for c in containers.order_by("name")
+    ]
+    return JsonResponse(data, safe=False)
+
+
+@login_required
+@user_passes_test(can_manage_program_test)
+def hangar_container_sync(request):
+    """Queues a hangar sync for one owner so containers can be picked while
+    creating a program. The page polls the autocomplete for the result."""
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+
+    owner_id = request.POST.get("owner_id")
+    if request.user.has_perm("buybackprogram.manage_all_programs"):
+        owner = Owner.objects.filter(pk=owner_id).first()
+    else:
+        owner = Owner.objects.filter(pk=owner_id, user=request.user).first()
+
+    if owner is None:
+        return JsonResponse({"error": "Manager not found"}, status=404)
+
+    update_hangar_for_owner.delay(owner_pk=owner.pk, force=True)
+    logger.debug(f"hangar_container_sync: queued hangar sync for {owner}")
+
+    return JsonResponse({"queued": True})
 
 
 @login_required
