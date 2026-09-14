@@ -6,52 +6,118 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('buybackprogram', '0018_structurenamecache_alter_general_options_and_more'),
+        ("buybackprogram", "0018_structurenamecache_alter_general_options_and_more"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='program',
-            name='tracking_prefill',
-            field=models.CharField(blank=True, default='', help_text='Optional tag used as the start of tracking numbers for this program, for example aa-bbp-ore. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.', max_length=16, validators=[django.core.validators.RegexValidator('^[A-Za-z0-9._-]*$', 'Only letters, numbers, dots, dashes and underscores are allowed.')], verbose_name='Tracking prefill tag'),
+            model_name="program",
+            name="tracking_prefill",
+            field=models.CharField(
+                blank=True,
+                default="",
+                help_text="Optional tag used as the start of tracking numbers for this program, for example aa-bbp-ore. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.",
+                max_length=16,
+                validators=[
+                    django.core.validators.RegexValidator(
+                        "^[A-Za-z0-9._-]*$",
+                        "Only letters, numbers, dots, dashes and underscores are allowed.",
+                    )
+                ],
+                verbose_name="Tracking prefill tag",
+            ),
         ),
         migrations.AddField(
-            model_name='reverseprogram',
-            name='stock_source',
-            field=models.CharField(choices=[('division', 'Whole hangar division'), ('containers', 'Selected containers only')], default='division', help_text='Sell everything in a hangar division, or only the contents of specific containers at the program locations.', max_length=10, verbose_name='Stock source'),
+            model_name="reverseprogram",
+            name="stock_source",
+            field=models.CharField(
+                choices=[
+                    ("division", "Whole hangar division"),
+                    ("containers", "Selected containers only"),
+                ],
+                default="division",
+                help_text="Sell everything in a hangar division, or only the contents of specific containers at the program locations.",
+                max_length=10,
+                verbose_name="Stock source",
+            ),
         ),
         migrations.AddField(
-            model_name='reverseprogram',
-            name='tracking_prefill',
-            field=models.CharField(blank=True, default='', help_text='Optional tag used as the start of tracking numbers for this program. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.', max_length=16, validators=[django.core.validators.RegexValidator('^[A-Za-z0-9._-]*$', 'Only letters, numbers, dots, dashes and underscores are allowed.')], verbose_name='Tracking prefill tag'),
+            model_name="reverseprogram",
+            name="tracking_prefill",
+            field=models.CharField(
+                blank=True,
+                default="",
+                help_text="Optional tag used as the start of tracking numbers for this program. Leave empty to use the global BUYBACKPROGRAM_TRACKING_PREFILL setting. Only letters, numbers, dots, dashes and underscores.",
+                max_length=16,
+                validators=[
+                    django.core.validators.RegexValidator(
+                        "^[A-Za-z0-9._-]*$",
+                        "Only letters, numbers, dots, dashes and underscores are allowed.",
+                    )
+                ],
+                verbose_name="Tracking prefill tag",
+            ),
         ),
         migrations.AlterField(
-            model_name='reverseprogram',
-            name='hangar_division',
-            field=models.ForeignKey(blank=True, help_text='The corporation hangar division where stock is stored. Used when stock source is a whole hangar division.', null=True, on_delete=django.db.models.deletion.SET_NULL, to='buybackprogram.hangardivision'),
+            model_name="reverseprogram",
+            name="hangar_division",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="The corporation hangar division where stock is stored. Used when stock source is a whole hangar division.",
+                null=True,
+                on_delete=django.db.models.deletion.SET_NULL,
+                to="buybackprogram.hangardivision",
+            ),
         ),
         migrations.CreateModel(
-            name='HangarContainer',
+            name="HangarContainer",
             fields=[
-                ('id', models.AutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('item_id', models.BigIntegerField(help_text='ESI asset item id of the container')),
-                ('name', models.CharField(max_length=128)),
-                ('type_name', models.CharField(blank=True, default='', max_length=128)),
-                ('structure_id', models.BigIntegerField(blank=True, null=True)),
-                ('location_flag', models.CharField(blank=True, default='', max_length=32)),
-                ('updated_at', models.DateTimeField(auto_now=True)),
-                ('owner', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, related_name='containers', to='buybackprogram.owner')),
+                (
+                    "id",
+                    models.AutoField(
+                        auto_created=True,
+                        primary_key=True,
+                        serialize=False,
+                        verbose_name="ID",
+                    ),
+                ),
+                (
+                    "item_id",
+                    models.BigIntegerField(
+                        help_text="ESI asset item id of the container"
+                    ),
+                ),
+                ("name", models.CharField(max_length=128)),
+                ("type_name", models.CharField(blank=True, default="", max_length=128)),
+                ("structure_id", models.BigIntegerField(blank=True, null=True)),
+                (
+                    "location_flag",
+                    models.CharField(blank=True, default="", max_length=32),
+                ),
+                ("updated_at", models.DateTimeField(auto_now=True)),
+                (
+                    "owner",
+                    models.ForeignKey(
+                        on_delete=django.db.models.deletion.CASCADE,
+                        related_name="containers",
+                        to="buybackprogram.owner",
+                    ),
+                ),
             ],
             options={
-                'default_permissions': (),
-                'unique_together': {('owner', 'item_id')},
+                "default_permissions": (),
+                "unique_together": {("owner", "item_id")},
             },
         ),
         migrations.AddField(
-            model_name='reverseprogram',
-            name='containers',
-            field=models.ManyToManyField(blank=True, help_text='Containers whose contents are sold. Used when stock source is selected containers. Containers appear here after the first hangar sync; name them ingame to make them easy to identify.', related_name='+', to='buybackprogram.hangarcontainer'),
+            model_name="reverseprogram",
+            name="containers",
+            field=models.ManyToManyField(
+                blank=True,
+                help_text="Containers whose contents are sold. Used when stock source is selected containers. Containers appear here after the first hangar sync; name them ingame to make them easy to identify.",
+                related_name="+",
+                to="buybackprogram.hangarcontainer",
+            ),
         ),
     ]
