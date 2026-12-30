@@ -13,6 +13,7 @@ An Alliance Auth app for creating buyback programs and to allow users calculate 
 - [Features](#features)
 - [Installation](#installation)
 - [Program Settings](#program-settings)
+- [Troubleshooting](#troubleshooting)
 - [Change Log](CHANGELOG.md)
 
 ## Images
@@ -139,7 +140,7 @@ Buyback program requires a few periodic tasks to operate and update its data.
 
 Buybackprogram is designed to use locally stored prices to speed up the price calculations. It is important that you have the price update task in your periodic tasks so that your prices will update.
 
-By adding the following lines in your `local.py` setting file the program will update the stored item prices at midnight. This same task is also responsible for maintenance tasks such as removing unlinked tracking objects. It will also check for any new contracts and update the statistics page with them every 30 minutes:
+By adding the following lines in your `local.py` setting file the program will update the stored item prices at midnight. This same task is also responsible for maintenance tasks such as removing unlinked tracking objects, including reverse buyback requests that were never followed through with an actual contract (which releases the stock they had reserved). It will also check for any new contracts and update the statistics page with them every 30 minutes:
 
 ```python
 # Buybackprogram price updates, updates prices at midnight
@@ -181,14 +182,14 @@ Name | Description | Default | Options
 BUYBACKPROGRAM_ENABLE_REVERSE_BUYBACK | Enable or disable the reverse buyback feature entirely. When disabled the menu item will not appear. | True | `True`, `False`
 BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS | Prevents price calculations if there are any disallowed items in the parsed list | False | `True`, `False`
 BUYBACKPROGRAM_SHOW_LOCATION_COUNT | How many locations we will show on buyback index page before we change it to a pop-up show all locations button | 4 | Integer
-BUYBACKPROGRAM_TRACKING_PREFILL | This is the prefill tag you will have on the tracking description for your contracts | aa-bbp. | Free text input
+BUYBACKPROGRAM_TRACKING_PREFILL | Default prefill tag used at the start of tracking numbers for your contracts. Individual buyback and reverse buyback programs can override this from their program settings (Tracking prefill tag), e.g. to separate ore and manufacturing buybacks in reports. | aa-bbp. | Free text input
 BUYBACKPROGRAM_PRICE_SOURCE_ID | Station ID for fetching base prices. Supports IDs listed on [Fuzzwork API](https://market.fuzzwork.co.uk/api/). Does not work with Janice API!| 60003760 | See ID list
 BUYBACKPROGRAM_PRICE_SOURCE_NAME | Display name of your price source. Has no effect on the actual price fetch which uses the ID. | Jita | Free text input
 BUYBACKPROGRAM_PRICE_AGE_WARNING_LIMIT | Limit in hours when an item price is considered as outdated | 48
 BUYBACKPROGRAM_PRICE_METHOD | By default Fuzzwork API will be used for pricing, if this is set to "Janice" then the Janice API will be used. | Fuzzwork | `Fuzzwork`, `Janice`
 BUYBACKPROGRAM_PRICE_INSTANT_PRICES | On default we use top 5% average prices. Set to `true` to change to instant prices | False | `False`, `True`
 BUYBACKPROGRAM_PRICE_JANICE_API_KEY | The API key to access Janice API. | `null` | `G9KwKq3465588VPd6747t95Zh94q3W2E`
-BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT | Time limit to remove unlinked tracking objects from the database. Set to 0 to never purge any tracking objects. | 48 | Any number in hours
+BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT | Time limit to remove unlinked tracking objects (both normal and reverse buyback requests) from the database. Purging an unlinked reverse buyback request also releases the hangar stock it had reserved. Set to 0 to never purge any tracking objects. | 48 | Any number in hours
 BUYBACKPROGRAM_TRACK_PREFILL_CONTRACTS | Determines if we will track and store contracts that starts with the prefill phrase but do not have any actual tracking hits in database | True | `True`, `False`
 BUYBACKPROGRAM_RESTRICT_TRACKING_DETAILS | When True, only the contract issuer and managers can view tracking detail pages via direct URL. Set to False to allow any authenticated basic_access user to view any tracking detail. | False | `True`, `False`
 
@@ -487,6 +488,20 @@ If ticked, contracts will be issued from the manager's corporation.
 ##### Location
 The structure where stock is held and contracts will be created. The structure ID must be set on the location for hangar sync to work.
 
+##### Stock Source
+Choose where the program's stock comes from:
+
+- **Whole hangar division** — everything in the selected Hangar Division at the program locations is for sale.
+- **Selected containers only** — only the contents of the chosen containers are for sale. Use this when you cannot dedicate an entire division to buyback. Containers must be assembled and sitting directly in a hangar division at one of the program locations; nested containers are not supported. Give containers a name ingame so they are easy to pick from the list.
+
+Containers are discovered during the hangar sync, so on a new manager the container list is empty until the first sync has run. Click **Refresh Stock** and reload the page if the list is empty. If a selected container is repackaged or moved away from the program locations it disappears from the program's stock and a warning is written to the log.
+
+##### Hangar Division
+The corporation hangar division to sell from. Only used when the stock source is a whole hangar division.
+
+##### Containers
+The containers to sell from. Only used when the stock source is selected containers.
+
 ##### Price Type
 The base price type used to value items. Default: Sell.
 
@@ -508,3 +523,17 @@ Once your program is created, click **Refresh Stock** in the management menu to 
 #### How it works for players
 
 Players navigate to **Reverse Buyback**, click **Buy** on a program, paste a list of items they want, and submit. The calculator checks availability against current stock and generates a price and tracking number. The player then waits for the owner to create a contract to them using the tracking number as the contract title.
+
+
+## Troubleshooting
+
+### Contract updates stop running after a worker restart
+
+Symptom: the log shows `Starting all contract updates` and `Updating contracts for <owner>` for each owner, but no `Fetching all contracts for ...` line follows and no contracts are linked.
+
+Cause: each owner's contract update runs as a run-once task. If a worker is restarted while the task is running (for example right after applying migrations), the lock is never released and every following run is silently skipped until the lock expires. The lock is stored in the Django cache and expires after `BUYBACKPROGRAM_TASKS_TIME_LIMIT` seconds (2 hours by default).
+
+To clear the locks immediately:
+
+```bash
+redis-cli -n 1 --scan --pattern "*qo_buybackprogram*" | xargs -r redis-cli -n 1 del

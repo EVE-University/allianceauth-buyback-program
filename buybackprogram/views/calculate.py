@@ -13,7 +13,7 @@ from allianceauth.services.hooks import get_extension_logger
 from buybackprogram.app_settings import (
     BUYBACKPROGRAM_DISALLOW_CONTRACTS_WITH_ANY_DISALLOWED_ITEMS,
     BUYBACKPROGRAM_PRICE_SOURCE_NAME,
-    BUYBACKPROGRAM_TRACKING_PREFILL,
+    BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
 )
 from buybackprogram.forms import CalculatorForm
 from buybackprogram.helpers import (
@@ -85,6 +85,21 @@ def program_calculate(request, program_pk):
                         program_item = ProgramItem.objects.filter(
                             program=program, item_type=item_type
                         ).first()
+
+                        # If no direct item match, walk up the market group hierarchy
+                        if not program_item:
+                            market_group = item_type.eve_market_group
+
+                            while market_group:
+                                program_item = ProgramItem.objects.filter(
+                                    program=program, market_group=market_group
+                                ).first()
+
+                                if program_item:
+                                    break
+
+                                market_group = market_group.parent_market_group
+
                         is_forbidden = (
                             not program.allow_all_items and not program_item
                         ) or (program_item and program_item.disallow_item)
@@ -358,6 +373,7 @@ def reverse_program_calculate(request, program_pk):
     selected_items = []
     contract_net_total = 0
     tracking_number = None
+    tracking_pk = None
 
     if request.method == "POST":
         raw = request.POST.get("selected_items", "[]")
@@ -416,7 +432,7 @@ def reverse_program_calculate(request, program_pk):
                 last_id = 0
 
             tracking_number_str = (
-                BUYBACKPROGRAM_TRACKING_PREFILL
+                program.get_tracking_prefill()
                 + "-R-"
                 + str(last_id)
                 + "-"
@@ -443,6 +459,7 @@ def reverse_program_calculate(request, program_pk):
             ]
             ReverseTrackingItem.objects.bulk_create(objs)
             tracking_number = tracking_number_str
+            tracking_pk = tracking.pk
 
     context = {
         "program": program,
@@ -451,6 +468,8 @@ def reverse_program_calculate(request, program_pk):
         "selected_items": selected_items,
         "contract_net_total": contract_net_total,
         "tracking_number": tracking_number,
+        "tracking_pk": tracking_pk,
+        "reservation_hours": BUYBACKPROGRAM_UNUSED_TRACKING_PURGE_LIMIT,
         "is_reverse_section": True,
     }
 

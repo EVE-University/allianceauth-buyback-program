@@ -53,6 +53,9 @@ test-py311-dj42:
 deploy-pypi:
   stage: deploy
   image: python:3.10-bookworm
+  id_tokens:
+    PYPI_ID_TOKEN:
+      aud: pypi
   before_script:
     - pip install twine wheel build
   script:

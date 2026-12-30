@@ -160,9 +160,29 @@ urlpatterns = [
         name="reverse_program_stats",
     ),
     path(
+        "reverse/tracking/<int:tracking_pk>/remove",
+        stats.reverse_tracking_remove,
+        name="reverse_tracking_remove",
+    ),
+    path(
+        "reverse/tracking/<int:tracking_pk>/release",
+        stats.reverse_tracking_release,
+        name="reverse_tracking_release",
+    ),
+    path(
         "reverse/hangar_division_autocomplete/",
         programs.hangar_division_autocomplete,
         name="hangar_division_autocomplete",
+    ),
+    path(
+        "reverse/hangar_container_autocomplete/",
+        programs.hangar_container_autocomplete,
+        name="hangar_container_autocomplete",
+    ),
+    path(
+        "reverse/hangar_container_sync/",
+        programs.hangar_container_sync,
+        name="hangar_container_sync",
     ),
     path(
         "wallet_autocomplete/",
