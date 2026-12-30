@@ -266,12 +266,21 @@ class TestUpdateHangarEsi(NoSocketsTestCase):
 
         self.assertEqual(HangarStock.objects.filter(program=program).count(), 0)
 
-    def test_skips_if_no_reverse_programs(self, mock_esi):
+    def test_no_reverse_programs_still_syncs_containers_but_writes_no_stock(
+        self, mock_esi
+    ):
+        """Assets are fetched even without programs so containers can be
+        discovered while a manager is creating their first program, but no
+        HangarStock is written."""
         owner = OwnerFactory()
-        # No reverse programs for this owner
+        mock_esi.client.Assets.GetCorporationsCorporationIdAssets.return_value.results.return_value = (
+            []
+        )
+
         owner.update_hangar_esi(token=self._make_token())
-        # ESI should not be called at all
-        mock_esi.client.Assets.GetCorporationsCorporationIdAssets.assert_not_called()
+
+        mock_esi.client.Assets.GetCorporationsCorporationIdAssets.assert_called_once()
+        self.assertEqual(HangarStock.objects.filter(program__owner=owner).count(), 0)
 
     def test_304_not_modified_handled_gracefully(self, mock_esi):
         class HTTPNotModified(Exception):

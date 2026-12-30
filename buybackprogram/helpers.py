@@ -16,7 +16,6 @@ from buybackprogram.app_settings import (
     BUYBACKPROGRAM_PRICE_JANICE_API_KEY,
     BUYBACKPROGRAM_PRICE_METHOD,
     BUYBACKPROGRAM_PRICE_SOURCE_ID,
-    BUYBACKPROGRAM_TRACKING_PREFILL,
 )
 from buybackprogram.constants import (
     BLUE_LOOT_TYPE_IDS,
@@ -1257,7 +1256,7 @@ def get_tracking_number(
         last_id = 0
 
     tracking_number = (
-        BUYBACKPROGRAM_TRACKING_PREFILL
+        program.get_tracking_prefill()
         + "-"
         + str(last_id)
         + "-"

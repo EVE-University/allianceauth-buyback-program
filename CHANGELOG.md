@@ -32,6 +32,20 @@ Section Order:
 ### Removed
 ### Security
 -->
+## [3.1.0] - 2026-09-14
+
+### Fixed
+- When allow all items was set to false the program did not respect the market groups added in the special taxes section disallowing the items even when they were listed on the allowed list.
+- Fixes ESI responds 304 Not Modified issue when mutiple apps are calling for contracts, closes #113
+- Ficed link key issue, closes #116
+### Changed
+- Cleanup task now also clenas up rserve buyback contracts that have not followed with an actual ingame contract, closes #114
+### Added
+- Added a copy item button to reverse buyback, closes #118
+- Added reservation notice and a release button to reserve buyback
+- Added custom prefil for buyback and reverse buyback programs, closes #119
+- Added ability to select container(s) as the reverse buyback source, closes #120
+
 ## [3.0.0] - 2026-06-06
 
 ### Breaking Changes

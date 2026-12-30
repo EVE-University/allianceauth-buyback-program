@@ -34,7 +34,36 @@
             </button>
         </p>
         {% endif %}
+        <p class="mb-1">
+            <strong>{% trans "Item list:" %}</strong>
+            <span>{{ selected_items|length }} {% trans "items" %}</span>
+            <button class="btn btn-sm btn-light ms-2" onclick="copyItemList('#requested-items-table tr[data-name]')"
+                    title="{% trans 'Copy all items as "Name Quantity" lines' %}">
+                <i class="fas fa-copy"></i> {% trans "Copy item list" %}
+            </button>
+        </p>
     </div>
+</div>
+
+<div class="alert alert-warning d-flex justify-content-between align-items-center" style="margin-top:10px;">
+    <div>
+        <i class="fas fa-lock me-1"></i>
+        {% if reservation_hours %}
+            {% blocktrans with hours=reservation_hours %}The items below are reserved for you for <strong>{{ hours }} hours</strong>. If no contract with your tracking number is found by then, the reservation is released automatically.{% endblocktrans %}
+        {% else %}
+            {% trans "The items below are reserved for you until you release them or the contract is completed." %}
+        {% endif %}
+        {% if tracking_pk %}
+            {% trans "Changed your mind? Release the reservation so others can buy these items." %}
+        {% endif %}
+    </div>
+    {% if tracking_pk %}
+    <a class="btn btn-sm btn-danger ms-3 text-nowrap"
+       href="{% url 'buybackprogram:reverse_tracking_release' tracking_pk=tracking_pk %}"
+       onclick="return confirm('{% trans "Release this reservation? Your tracking number will no longer be valid." %}')">
+        <i class="fas fa-unlock"></i> {% trans "Release reserved items" %}
+    </a>
+    {% endif %}
 </div>
 
 <div class="card bg-info text-white" style="margin-top:10px;">
@@ -46,7 +75,7 @@
             <li>{% trans "Select" %} <strong>{% trans "Item Exchange" %}</strong> {% trans "and search for" %} <strong>{% if program.is_corporation %}{{ program.owner.corporation }}{% else %}{{ program.owner.character.character }}{% endif %}</strong></li>
             <li>{% trans "Check the" %} <strong>{% trans "Also request items from buyer" %}</strong> {% trans "checkbox" %}</li>
             <li>{% trans "On the items page, click" %} <strong>{% trans "I will pay" %}</strong> {% trans "and enter" %} <strong>{{ contract_net_total|floatformat:0|intcomma }} ISK</strong></li>
-            <li>{% trans "Click" %} <strong>{% trans "I will receive" %}</strong> {% trans "and add all the items listed below from the requested items list" %}</li>
+            <li>{% trans "Click" %} <strong>{% trans "I will receive" %}</strong> {% trans "and add all the items listed below from the requested items list. Use the" %} <strong>{% trans "Copy item list" %}</strong> {% trans "button above to copy every item as a \"Name Quantity\" line, then paste it into an in-game note (or the Market Multibuy window) to work through the list while adding items to the contract" %}</li>
             <li>{% trans "Set the contract title to your tracking number:" %} <strong style="font-family:monospace;">{{ tracking_number }}</strong></li>
             <li>{% trans "Set expiration to" %} <strong>{{ program.expiration }}</strong> {% trans "and submit" %}</li>
         </ol>
@@ -56,7 +85,7 @@
 <div class="card" style="margin-top:10px;">
     <div class="card-header"><h5>{% trans "Requested Items" %}</h5></div>
     <div class="card-body">
-        <table class="table table-striped table-hover">
+        <table class="table table-striped table-hover" id="requested-items-table">
             <thead>
                 <tr>
                     <th>{% trans "Item" %}</th>
@@ -68,11 +97,11 @@
             </thead>
             <tbody>
                 {% for item in selected_items %}
-                <tr>
+                <tr data-name="{{ item.name }}" data-quantity="{{ item.quantity }}">
                     <td>
                         <img src="https://images.evetech.net/types/{{ item.type_id }}/icon?size=32" style="height:28px;border-radius:4px;margin-right:6px;" alt="{{ item.name }}">{{ item.name }}
                         <button class="btn btn-sm btn-outline-secondary ms-1 py-0 px-1"
-                                onclick="copyValue('{{ item.name }}')"
+                                onclick="copyValue(this.closest('tr').dataset.name)"
                                 title="{% trans 'Copy item name' %}">
                             <i class="fas fa-copy" style="font-size:0.7rem;"></i>
                         </button>
@@ -159,7 +188,7 @@
                             <span class="text-warning">{{ item.reserved }}</span>
                         {% else %}—{% endif %}
                     </td>
-                    <td>{{ item.unit_price|floatformat:2 }}</td>
+                    <td>{{ item.unit_price|floatformat:2|intcomma }}</td>
                     <td>
                         <input type="number" class="form-control form-control-sm" style="width:90px;"
                                min="1" max="{{ item.available_display }}" value="1"
@@ -253,6 +282,13 @@ function copyValue(text) {
     });
 }
 function formatNumber(n) { return n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+/* "Name Quantity" per line, the format EVE's Multibuy window parses */
+function copyItemList(selector) {
+    const lines = Array.from(document.querySelectorAll(selector))
+        .map(row => `${row.dataset.name} ${row.dataset.quantity}`);
+    if (lines.length) copyValue(lines.join('\n'));
+}
 
 /* ── Category filter ── */
 function buildCategoryFilter() {
